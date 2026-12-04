@@ -29,6 +29,7 @@ void bmb_result_set_init(bmb_result_set_t *rs, const char *routine_name,
     rs->iterations = 0;
     rs->batch = 0;
     rs->cache_cold = 0;
+    rs->fill = "pattern";
     rs->align = 0;
     rs->ld_pad = 0;
     rs->warmup_time = 0.0;

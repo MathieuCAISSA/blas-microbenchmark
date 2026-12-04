@@ -544,6 +544,27 @@ weighing what the fix costs.
   since a small cold vector waits for memory more than it streams from
   it.
 
+- **The fill (#335).** Every operand goes through `bmb_fill()` or,
+  for the right-hand sides of the solves and scal's vector,
+  `bmb_fill_rhs()` (`bmb_prec.h`), which read `--fill` from
+  `bmb_bench_fill()`: a new routine fills its operands through them,
+  not by hand, or `--fill` does not reach it. The triangular matrices
+  keep their own values (`bmb_off_diagonal()`, a diagonal of N + 1),
+  which the solves need. `random` hashes the element's index and the
+  operand's offset (SplitMix64's finaliser) to 24 bits, exact in a float,
+  so that both precisions get the same values. `subnormal` scales the
+  pattern by `BMB_SUBNORMAL` (2^-520 in double, 2^-64 in single), or by
+  its square for a routine with `fill_alone` set: one whose operands
+  meet fixed scalars or a fixed matrix only, and would otherwise make
+  normal products. The first call of the fill tells `bmb_verify_close()`
+  the slack subnormal rounding needs (`bmb_verify_set_subnormal()`): a
+  relative `BMB_SUBNORMAL_SLACK`, eight smallest subnormals over the
+  smallest nonzero product, and `tol` smallest normals in absolute,
+  which covers the products with alpha 1e-6 that round to nothing.
+  Measured on the development machine (OpenBLAS, one thread): dgemm at
+  500 from 29.7 GFLOP/s to 0.21, ddot at 10^6 from 1.1 to 0.2; zero made
+  dgemm faster, at 48.6.
+
 - **Star mode (#173).** `--star` forks the instances in
   `bmb_star.c`, N for a `-t` count of N, each pinned with
   `sched_setaffinity` before it allocates, so its operands are first

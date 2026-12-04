@@ -183,6 +183,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = NULL;
     bench.use_vector_range = 0;
     bench.level = 2;
+    bench.fill_alone = 1;
     bench.args = BMB_ARG_UPLO | BMB_ARG_TRANS | BMB_ARG_DIAG;
     bench.trans_letters = BMB_TRANS_LETTERS;
     bench.setup = setup;

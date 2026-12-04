@@ -452,6 +452,26 @@ See
 .BR "HOW A NUMBER IS MEASURED" .
 Default: hot.
 .TP
+.BI "\-\-fill " values
+The values the operands hold:
+.B pattern
+the fixed values every library gets, described in
+.BR "The operands" ;
+.B random
+uniform values from \-0.5 to 0.5, drawn from a fixed seed, so the same in
+every run;
+.B subnormal
+the pattern scaled down so that the products the routine computes are
+subnormal, which some processors compute much more slowly;
+.B zero
+every operand zero, on which a library may skip work.
+See
+.BR "The operands" .
+Every output records it, and
+.BR bmb_report (1)
+keeps each fill a series of its own.
+Default: pattern.
+.TP
 .BI "\-a, \-\-align " bytes
 Align every operand to
 .I bytes
@@ -655,6 +675,10 @@ sides of the solves and scal's vector run from 1 to 1.99, so that every
 call stays well conditioned; an output starts at zero.
 None is subnormal, NaN or infinite, which some processors and libraries
 handle more slowly, and which would favour one.
+That is the default fill,
+.BR "\-\-fill pattern" ;
+.B \-\-fill
+chooses others, described below.
 The scalars are fixed as well: beta is 0 wherever a routine has one, and
 alpha is 1, but in the routines that update an operand call after call
 (axpy, ger, syr, her and their kin), which take 1e\-6 so that the
@@ -686,8 +710,47 @@ tpsv; see
 and rot applies a plane (Givens) rotation, given by its cosine and sine,
 to two vectors.
 Sparse matrices are not in the dense BLAS these libraries implement, and
-no benchmark takes one; nor, for now, can the values be chosen or the
-operands read from files.
+no benchmark takes one; nor, for now, can the operands be read from
+files.
+.PP
+.B \-\-fill
+gives the operands other values, the same in every run, and every
+output records which:
+.TP
+.B random
+Uniform values from \-0.5 to 0.5, from a fixed seed; the right\-hand
+sides of the solves and scal's vector from 1 to 2.
+Each operand has values of its own, where the pattern's are shifted
+copies of each other.
+Expect the same speed as the pattern's: this is the check that it is so.
+.TP
+.B subnormal
+The pattern scaled down by a power of two, so that the products the
+routine computes are subnormal (below 2.2e\-308 in double precision,
+1.2e\-38 in single), as are most of their sums: each operand is scaled by
+2^\-520 in double precision and 2^\-64 in single where the routine
+multiplies two of them together, and by the square of that, which makes
+it subnormal itself, where it meets nothing but fixed scalars or a fixed
+matrix (axpy, axpby, scal, rot, asum, copy, swap, iamax, and the
+triangular routines trmv, trsv, tbsv, tpsv, trmm and trsm).
+Many processors compute on subnormal numbers far more slowly, unless
+told to flush them to zero; this is the one fill that changes the speed
+of a dense call.
+A library built to flush them (with
+.B \-ffast\-math
+or the like) computes zeros instead, quickly, and
+.B \-\-verify
+catches it.
+.TP
+.B zero
+Every operand zero, the right\-hand sides too, so every result is zero.
+The Reference BLAS skips the work a zero element would do, and so may
+other libraries.
+.PP
+The triangular matrices keep their values whatever the fill, so that
+the solves stay well conditioned, and so do the scalars.
+The operation counts, and so the rates, are the same for every fill: a
+library that skips work on zeros shows as faster.
 .SH CHECKING RESULTS
 A benchmark times a call whatever it computes: a library that gets the
 result wrong \(em a broken build, a bug at one size or thread count \(em
@@ -731,6 +794,13 @@ In single precision the reference is still computed in double, and the
 bound half a billion times wider: it catches a library that computes
 the wrong thing, but not a small error in a long sum (at a million
 elements, sdot is only checked to within the size of its terms).
+Under
+.BR "\-\-fill subnormal" ,
+where every operation rounds to a multiple of the smallest subnormal,
+the bound is wider again: by a relative 2.3e\-6 in double precision
+and 0.019 in single, and a few smallest subnormals for each term.
+That still catches a library that flushes subnormal results to zero,
+which is off by the whole result.
 A wrong result is reported with the routine, the size, the thread count
 and the element that differs; nothing more is measured, and no
 .B \-o
@@ -942,7 +1012,7 @@ Every result starts with where it came from:
 # affinity: CPUs 0\-13
 # command: bmb_dgemm \-m 512:2048 \-o dgemm.json
 # run: 0.2 s and 1 call of warm\-up, 10 samples, batch size chosen per point, hot cache
-# operands: aligned to 64 bytes, leading dimensions + 0
+# operands: pattern fill, aligned to 64 bytes, leading dimensions + 0
 # arguments: trans NN, batch_count 1, batch_mode loop
 # compiler: gcc 13.3.0, CFLAGS \-g \-O2 \-fopenmp
 # environment: OMP_PROC_BIND=close
@@ -997,7 +1067,9 @@ which is 1 whatever
 says for the routines whose operand is restored before every call),
 and the cache
 .RB ( \-k );
-the operands' alignment and, for the routines with a matrix, the padding
+the operands' fill
+.RB ( \-\-fill ),
+alignment and, for the routines with a matrix, the padding
 of their leading dimensions
 .RB ( \-a ", " \-p );
 the routine's arguments, those it takes
@@ -1114,6 +1186,8 @@ with
 .BR max_time ,
 .B cache
 .RB ( hot " or " cold ),
+.B fill
+.RB ( pattern ", " random ", " subnormal " or " zero ),
 .B star
 (under
 .BR \-\-star :

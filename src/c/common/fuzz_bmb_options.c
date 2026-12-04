@@ -6,7 +6,7 @@
  * an alignment posix_memalign() takes and a padding that keeps every
  * matrix size within the ceiling (#163), times within an hour, a spread
  * within 100 %, a --min-time not past --max-time (#164), a peak up to
- * 10^6 (#249) -- then described
+ * 10^6 (#249), a fill it can name (#335) -- then described
  * into buffers of every small size. A crash, a
  * sanitizer report or a broken promise aborts.
  *
@@ -128,6 +128,7 @@ static void check_options(const bmb_options_t *opts)
           "an argument letter a routine cannot be given");
     check(opts->batch_count <= BMB_MAX_BATCH_COUNT && opts->batch_mode >= -1 && opts->batch_mode <= BMB_BATCH_STRIDED,
           "a batch count or mode out of bounds");
+    check(opts->fill >= BMB_FILL_PATTERN && opts->fill <= BMB_FILL_ZERO, "a fill bmb_fill_name() cannot name");
     check(opts->align >= sizeof(void *) && (opts->align & (opts->align - 1)) == 0,
           "an alignment posix_memalign() refuses");
     check(opts->warmup_time >= 0.0 && opts->warmup_time <= 3600.0 && opts->min_time >= 0.0

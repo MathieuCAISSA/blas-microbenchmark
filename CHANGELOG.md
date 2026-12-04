@@ -9,6 +9,22 @@ releases with the same major version can be compared and read by the same
 
 ## [Unreleased]
 
+### Added
+- `--fill` chooses the operands' values (#335): `pattern`, the fixed
+  values every result had until now and the default; `random`, uniform
+  values of the same range from a fixed seed; `subnormal`, the pattern
+  scaled so that the products the routine computes are subnormal, which
+  many processors compute far more slowly (dgemm at 500 went from 29.7
+  GFLOP/s to 0.21 on OpenBLAS); `zero`, on which a library may skip work.
+  `--verify` checks every fill, with the slack subnormal rounding needs,
+  and still catches a library that flushes subnormals to zero. Every
+  output records the fill, `bmb_report` keeps each a series of its own,
+  and `bmb_mcp`'s `run_benchmark` and `run_suite` take it.
+
+### Changed
+- The text and CSV outputs' operands line names the fill first:
+  `# operands: pattern fill, aligned to 64 bytes, ...` (#335).
+
 ## [1.10.1] - 2026-11-05
 
 ### Added

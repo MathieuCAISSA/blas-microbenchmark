@@ -19,7 +19,6 @@ typedef struct {
 static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
 {
     bmb_ctx_t *ctx;
-    size_t i;
 
     (void) dim2;
     (void) thread_count;
@@ -44,12 +43,7 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
     }
 
     /* Away from zero, so that no element is scaled into a denormal. */
-    for (i = 0; i < dim1; i++) {
-        ctx->x0[BMB_PARTS * i] = (bmb_real_t) (i % 100) * BMB_R(0.01) + BMB_R(1.0);
-#if BMB_COMPLEX
-        ctx->x0[2 * i + 1] = (bmb_real_t) ((i + 37) % 100) * BMB_R(0.01) - BMB_R(0.5);
-#endif
-    }
+    bmb_fill_rhs(ctx->x0, dim1);
     memcpy(ctx->x, ctx->x0, dim1 * BMB_ELEM_BYTES);
 
     return ctx;
@@ -155,6 +149,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;
     bench.level = 1;
+    bench.fill_alone = 1;
     bench.setup = setup;
     bench.call = call;
     bench.reset = reset;

@@ -8,6 +8,7 @@
  * src/c/test_bmb_verify.sh; this pins the arithmetic they all rest on. */
 #define _POSIX_C_SOURCE 200809L
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -329,6 +330,37 @@ static void test_close(void)
     check(strstr(msg, "element 1 of v") != NULL, "the message names the worst element");
 }
 
+/* --fill subnormal (#335): the slack its rounding needs, and no more. */
+static void test_close_subnormal(void)
+{
+    const double tiny = ldexp(0.3, -1040), tol = bmb_verify_tolerance(2);
+    double want[1], got[1], scale[1];
+    char msg[256];
+
+    want[0] = tiny;
+    scale[0] = tiny;
+    got[0] = tiny + ldexp(1.0, -1074);
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "without the slack, one smallest subnormal off a subnormal result fails");
+    bmb_verify_set_subnormal(1e-6, DBL_MIN);
+    check(bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "with it, one smallest subnormal off passes");
+    got[0] = 0.0;
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "a subnormal result flushed to zero still fails");
+    got[0] = tiny * (1.0 + 1e-4);
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "a relative 1e-4 off still fails");
+    want[0] = got[0] = 1.0;
+    scale[0] = 1.0;
+    got[0] = 1.0 + 1e-7;
+    check(bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "on a normal result, the relative slack applies as well");
+    bmb_verify_set_subnormal(0.0, 0.0);
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "set back to 0, the tolerance is tol * scale again");
+}
+
 static void test_tolerance(void)
 {
     check(bmb_verify_tolerance(1) < bmb_verify_tolerance(1000), "the tolerance grows with the number of terms");
@@ -426,6 +458,7 @@ int main(void)
     test_matvec_complex_shapes();
     test_matvec_single_shapes();
     test_close();
+    test_close_subnormal();
     test_tolerance();
     test_probe();
     test_perturb();

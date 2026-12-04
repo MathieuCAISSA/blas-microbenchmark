@@ -41,13 +41,20 @@
 /* The routine's arguments (#221) have no short option: past the
  * characters, so that getopt_long tells them apart. */
 enum { BMB_OPT_TRANS = 256, BMB_OPT_UPLO, BMB_OPT_SIDE, BMB_OPT_DIAG, BMB_OPT_BATCH_COUNT,
-       BMB_OPT_BATCH_MODE, BMB_OPT_PEAK_GFLOPS, BMB_OPT_PEAK_GBS, BMB_OPT_STAR };
+       BMB_OPT_BATCH_MODE, BMB_OPT_PEAK_GFLOPS, BMB_OPT_PEAK_GBS, BMB_OPT_STAR, BMB_OPT_FILL };
 
 const char *bmb_batch_mode_name(int mode)
 {
     static const char *const names[] = {"loop", "group", "strided"};
 
     return names[mode];
+}
+
+const char *bmb_fill_name(int fill)
+{
+    static const char *const names[] = {"pattern", "random", "subnormal", "zero"};
+
+    return names[fill];
 }
 
 /* bmb_option_letters(arg, name, allowed, max, dst): arg, one to max of
@@ -94,6 +101,7 @@ static const struct option bmb_long_options[] = {
     {"batch-count",    required_argument, NULL, BMB_OPT_BATCH_COUNT},
     {"batch-mode",     required_argument, NULL, BMB_OPT_BATCH_MODE},
     {"cache",          required_argument, NULL, 'k'},
+    {"fill",           required_argument, NULL, BMB_OPT_FILL},
     {"align",          required_argument, NULL, 'a'},
     {"ld-pad",         required_argument, NULL, 'p'},
     {"warmup-time",    required_argument, NULL, 'w'},
@@ -553,6 +561,7 @@ static void bmb_options_set_defaults(bmb_options_t *opts)
     opts->batch_count = 0;
     opts->batch_mode = -1;
     opts->cache_cold = 0;
+    opts->fill = BMB_FILL_PATTERN;
     opts->align = BMB_DEFAULT_ALIGN;
     opts->ld_pad = 0;
     opts->ld_pad_set = 0;
@@ -717,6 +726,18 @@ bmb_options_status_t bmb_options_parse(int argc, char *argv[], bmb_options_t *op
                 opts->cache_cold = 1;
             } else {
                 bmb_log_error("Invalid value for --cache (expected hot or cold).");
+                return BMB_OPTIONS_ERROR;
+            }
+            break;
+
+        case BMB_OPT_FILL:
+            for (opts->fill = BMB_FILL_PATTERN; opts->fill <= BMB_FILL_ZERO; opts->fill++) {
+                if (strcmp(optarg, bmb_fill_name(opts->fill)) == 0) {
+                    break;
+                }
+            }
+            if (opts->fill > BMB_FILL_ZERO) {
+                bmb_log_error("Invalid value for --fill (expected pattern, random, subnormal or zero).");
                 return BMB_OPTIONS_ERROR;
             }
             break;
@@ -910,6 +931,10 @@ void bmb_options_print_help(const char *prog_name)
         "  -k, --cache <state>           hot: operands reused from call to call, as in cache;\n"
         "                                 cold: rotated over copies beyond the last-level cache\n"
         "                                 (default: hot)\n"
+        "      --fill <values>           pattern: the same fixed values for every library;\n"
+        "                                 random: uniform, from a fixed seed; subnormal:\n"
+        "                                 products in the subnormal range; zero: every operand\n"
+        "                                 zero (default: pattern)\n"
         "  -a, --align <bytes>           align every operand to bytes, a power of two (default: %u)\n"
         "  -p, --ld-pad <n>              add n elements to every matrix's leading dimension\n"
         "                                 (default: 0)\n"

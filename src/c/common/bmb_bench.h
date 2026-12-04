@@ -114,6 +114,13 @@ typedef struct {
      * every result records. NULL for a routine in one precision. */
     const char *input_type;
     const char *accumulator_type;
+    /* --fill subnormal (#335): 1 for a routine that multiplies its
+     * operands by nothing but fixed scalars or a fixed triangular matrix
+     * (axpy, scal, rot, the triangular ones...), or does no arithmetic,
+     * whose operands are then made subnormal themselves; 0 for one that
+     * multiplies two operands together, each then scaled half as far, so
+     * that their products are subnormal (bmb_prec.h). */
+    int fill_alone;
 
     bmb_bench_setup_fn setup;
     bmb_bench_call_fn call;
@@ -165,6 +172,15 @@ char bmb_bench_diag(void);
  * bmb_batch_mode_t, BMB_BATCH_LOOP by default). */
 unsigned int bmb_bench_batch_count(void);
 int bmb_bench_batch_mode(void);
+
+/* For the fills of bmb_prec.h (#335): --fill's kind, a bmb_fill_t,
+ * BMB_FILL_PATTERN by default, and the routine's fill_alone. */
+int bmb_bench_fill(void);
+int bmb_bench_fill_alone(void);
+
+/* Sets what the two above return, as bmb_benchmark_main() does from the
+ * command line. Exported for the fills' unit test. */
+void bmb_bench_set_fill(int fill, int alone);
 
 /* The exit status of a run --batch-mode asked of a library that has no
  * such call: Automake's SKIP, so that make check says so. */

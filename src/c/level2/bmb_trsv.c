@@ -86,12 +86,9 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         for (j *= BMB_PARTS; j < BMB_PARTS * lda; j++) {
             ctx->a[BMB_PARTS * i * lda + j] = BMB_R(0.0);
         }
-        /* Away from zero, so that the solution stays of the size of x. */
-        ctx->x0[BMB_PARTS * i] = (bmb_real_t) (i % 100) * BMB_R(0.01) + BMB_R(1.0);
-#if BMB_COMPLEX
-        ctx->x0[2 * i + 1] = (bmb_real_t) ((i + 37) % 100) * BMB_R(0.01) - BMB_R(0.5);
-#endif
     }
+    /* Away from zero, so that the solution stays of the size of x. */
+    bmb_fill_rhs(ctx->x0, n);
     memcpy(ctx->x, ctx->x0, n * BMB_ELEM_BYTES);
 
     return ctx;
@@ -187,6 +184,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = NULL;
     bench.use_vector_range = 0;
     bench.level = 2;
+    bench.fill_alone = 1;
     bench.args = BMB_ARG_UPLO | BMB_ARG_TRANS | BMB_ARG_DIAG;
     bench.trans_letters = BMB_TRANS_LETTERS;
     bench.setup = setup;

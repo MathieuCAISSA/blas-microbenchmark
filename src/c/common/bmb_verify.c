@@ -177,6 +177,21 @@ double bmb_verify_tolerance_single(size_t terms)
     return 8.0 * ((double) terms + 4.0) * FLT_EPSILON;
 }
 
+static double bmb_subnormal_rel = 0.0;
+static double bmb_subnormal_min = 0.0;
+
+void bmb_verify_set_subnormal(double rel, double min_normal)
+{
+    bmb_subnormal_rel = rel;
+    bmb_subnormal_min = min_normal;
+}
+
+/* What bmb_verify_close() allows an element whose terms have size scale. */
+static double bmb_verify_allowed(double tol, double scale)
+{
+    return tol * scale + bmb_subnormal_rel * scale + tol * bmb_subnormal_min;
+}
+
 int bmb_verify_close(const char *what, const double *got, const double *want,
                      const double *scale, size_t n, double tol,
                      char *msg, size_t size)
@@ -187,7 +202,7 @@ int bmb_verify_close(const char *what, const double *got, const double *want,
 
     for (i = 0; i < n; i++) {
         double diff = fabs(got[i] - want[i]);
-        double allowed = scale ? tol * scale[i] : 0.0;
+        double allowed = scale ? bmb_verify_allowed(tol, scale[i]) : 0.0;
 
         /* NaN compares false to anything: !(diff <= allowed) catches it. */
         if (!(diff <= allowed)) {
@@ -202,13 +217,13 @@ int bmb_verify_close(const char *what, const double *got, const double *want,
     }
     if (!ok && n == 1) {
         snprintf(msg, size, "%s is %.17g where %.17g was expected (difference %.3g, allowed %.3g)",
-                 what, got[0], want[0], fabs(got[0] - want[0]), scale ? tol * scale[0] : 0.0);
+                 what, got[0], want[0], fabs(got[0] - want[0]), scale ? bmb_verify_allowed(tol, scale[0]) : 0.0);
     } else if (!ok) {
         snprintf(msg, size,
                  "element %zu of %s is %.17g where %.17g was expected "
                  "(difference %.3g, allowed %.3g)",
                  worst, what, got[worst], want[worst], fabs(got[worst] - want[worst]),
-                 scale ? tol * scale[worst] : 0.0);
+                 scale ? bmb_verify_allowed(tol, scale[worst]) : 0.0);
     }
     return ok;
 }

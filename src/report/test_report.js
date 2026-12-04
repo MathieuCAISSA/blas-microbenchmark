@@ -694,6 +694,13 @@
       ]);
       eq(R.historyGroups(m.identities).length, 2, "and by their cache (#160): hot and cold are two histories");
 
+      var random = { run: { fill: "random" } };
+      m = R.buildModel([
+        v("a.json", "0.3.9", base), v("b.json", "0.3.26", base), v("c.json", "0.3.28", base),
+        v("d.json", "0.3.9", base, random), v("e.json", "0.3.26", base, random), v("f.json", "0.3.28", base, random)
+      ]);
+      eq(R.historyGroups(m.identities).length, 2, "and by their fill (#335): the pattern's and random's");
+
       var padded = { run: { ld_pad: 8 } };
       m = R.buildModel([
         v("a.json", "0.3.9", base), v("b.json", "0.3.26", base), v("c.json", "0.3.28", base),
@@ -784,6 +791,22 @@
       eq(m.identities.map(function (id) { return id.name; }), ["openblas", "openblas · ld + 8"],
          "--ld-pad (#163): a padded run is its own series, named so");
       eq(byName(m, "openblas").files, ["old.json", "zero.json"], "files without a padding merge with unpadded ones");
+    });
+
+    /* ---- --fill (#335) ---- */
+
+    test("fill", function () {
+      var m = R.buildModel([
+        entry("old.json", { rows: [[1, 8, null, 1e-6, 1, 8]] }),
+        entry("pattern.json", { run: { fill: "pattern" }, rows: [[1, 16, null, 1e-6, 1, 8]] }),
+        entry("sub.json", { run: { fill: "subnormal" }, rows: [[1, 8, null, 2e-4, 1, 4]] }),
+        entry("zero.json", { run: { fill: "zero", cache: "cold" }, rows: [[1, 8, null, 1e-6, 1, 4]] })
+      ]);
+      eq(m.identities.map(function (id) { return id.name; }),
+         ["openblas", "openblas · cold cache · zero fill", "openblas · subnormal fill"],
+         "another fill is its own series, named so; the pattern keeps the plain name");
+      eq(byName(m, "openblas").files, ["old.json", "pattern.json"],
+         "files without a fill (before 1.11) merge with the pattern's");
     });
 
     /* ---- Inputs of another type (#322) ---- */

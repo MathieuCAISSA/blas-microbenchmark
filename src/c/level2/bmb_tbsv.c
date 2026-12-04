@@ -93,9 +93,9 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
             ctx->a[bmb_band_index(i, j, ctx->uplo == 'U' ? 0 : k, ctx->uplo == 'U' ? k : 0, lda, ctx->col)] =
                 (i == j) ? (bmb_real_t) (n + 1) : bmb_off_diagonal(i, j, n);
         }
-        /* Away from zero, so that the solution stays of the size of x. */
-        ctx->x0[i] = (bmb_real_t) (i % 100) * BMB_R(0.01) + BMB_R(1.0);
     }
+    /* Away from zero, so that the solution stays of the size of x. */
+    bmb_fill_rhs(ctx->x0, n);
     memcpy(ctx->x, ctx->x0, n * BMB_ELEM_BYTES);
 
     return ctx;
@@ -189,6 +189,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = "Matrix dim2 (K)";
     bench.use_vector_range = 0;
     bench.level = 2;
+    bench.fill_alone = 1;
     bench.args = BMB_ARG_UPLO | BMB_ARG_TRANS | BMB_ARG_DIAG;
     bench.trans_letters = "NT";
     bench.setup = setup;

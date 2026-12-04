@@ -50,9 +50,16 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
 
     bmb_fill(ctx->x, dim1, 0, 31);
     bmb_fill(ctx->y, dim1, 7, 53);
-    /* Half a step off the fill's grid, which has a 0 in every hundred. */
-    for (i = 0; i < BMB_PARTS * dim1; i++) {
-        ctx->x[i] += BMB_R(0.005);
+    /* Half a step off the fill's grid, which has a 0 in every hundred;
+     * scaled as --fill subnormal scales the fill, and none under --fill
+     * zero, whose y stays 0 (#335). */
+    if (bmb_bench_fill() != BMB_FILL_ZERO) {
+        const bmb_real_t step = BMB_R(0.005)
+                                * (bmb_bench_fill() == BMB_FILL_SUBNORMAL ? bmb_subnormal_scale() : BMB_R(1.0));
+
+        for (i = 0; i < BMB_PARTS * dim1; i++) {
+            ctx->x[i] += step;
+        }
     }
 
     return ctx;
@@ -156,6 +163,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;
     bench.level = 1;
+    bench.fill_alone = 1;
 #if !defined(HAVE_CBLAS_AXPBY)
     bench.missing = "cblas_?axpby";
 #endif

@@ -95,6 +95,7 @@ One routine's benchmark, with its sizes
 the routine's arguments, and the run's options
 .RB ( layout ,
 .BR cache ,
+.BR fill ,
 .BR iterations ,
 .BR min_time ,
 .BR label ,

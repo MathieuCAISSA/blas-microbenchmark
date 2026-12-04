@@ -56,12 +56,15 @@ test_bmb_star_SOURCES = test_bmb_star.c
 test_bmb_star_LDADD = libbmbcommon.a
 
 # The fill most operands get, the same bytes whatever the build (#340):
-# no multiply-add fused into one rounding. In both real precisions.
+# no multiply-add fused into one rounding; and the other fills --fill
+# chooses (#335). In both real precisions.
 check_PROGRAMS += test_bmb_fill_s test_bmb_fill_d
 test_bmb_fill_s_SOURCES = test_bmb_fill.c
 test_bmb_fill_s_CPPFLAGS = $(AM_CPPFLAGS) -DBMB_PREC_S
+test_bmb_fill_s_LDADD = libbmbcommon.a -lm
 test_bmb_fill_d_SOURCES = test_bmb_fill.c
 test_bmb_fill_d_CPPFLAGS = $(AM_CPPFLAGS) -DBMB_PREC_D
+test_bmb_fill_d_LDADD = libbmbcommon.a -lm
 
 # The parser again, on inputs nobody wrote: a libFuzzer target that
 # ClusterFuzzLite runs (.clusterfuzzlite/), built here with a main of its
@@ -139,6 +142,7 @@ FUZZ_CORPUS = \
 	fuzz/bmb_options/cache \
 	fuzz/bmb_options/ceiling \
 	fuzz/bmb_options/counts \
+	fuzz/bmb_options/fill \
 	fuzz/bmb_options/gemm-k \
 	fuzz/bmb_options/grid \
 	fuzz/bmb_options/help \

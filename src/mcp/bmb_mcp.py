@@ -233,7 +233,7 @@ class Server:
     FLAGS = [('vector_size', '-v'), ('dim1', '-m'), ('dim2', '-M'),
              ('dim3', '-K'), ('threads', '-t'), ('trans', '--trans'),
              ('uplo', '--uplo'), ('side', '--side'), ('diag', '--diag'),
-             ('layout', '-L'), ('cache', '-k'), ('ld_pad', '-p'),
+             ('layout', '-L'), ('cache', '-k'), ('fill', '--fill'), ('ld_pad', '-p'),
              ('align', '-a'), ('batch_count', '--batch-count'),
              ('batch_mode', '--batch-mode'), ('iterations', '-i'),
              ('warmup', '-x'), ('warmup_time', '-w'), ('min_time', '-T'),
@@ -359,7 +359,7 @@ class Server:
     def read_result(self, args):
         return self.summary(self.inside(args['path']))
 
-    SUITE_FLAGS = [('threads', '-t'), ('layout', '-L'), ('cache', '-k'),
+    SUITE_FLAGS = [('threads', '-t'), ('layout', '-L'), ('cache', '-k'), ('fill', '--fill'),
                    ('iterations', '-i'), ('warmup_time', '-w'),
                    ('min_time', '-T'), ('max_time', '-E')]
 
@@ -454,6 +454,7 @@ class Server:
             'diag': letters('--diag: a unit diagonal, not read', ['N', 'U']),
             'layout': letters('-L: storage order', ['row', 'col']),
             'cache': letters('-k: hot, or cold, rotated over copies past the last-level cache', ['hot', 'cold']),
+            'fill': letters('--fill: the operands\' values: the fixed pattern (default), random from a fixed seed, subnormal products, or zeros', ['pattern', 'random', 'subnormal', 'zero']),
             'ld_pad': integer('-p: elements added to each leading dimension'),
             'align': integer('-a: operand alignment in bytes, a power of two'),
             'batch_count': integer('--batch-count: matrices per call (GEMM)'),
@@ -495,7 +496,7 @@ class Server:
                  'profile': {'type': 'string', 'enum': ['quick', 'full']},
                  'blas': {'type': 'array', 'items': obj({'name': name, 'suite': {'type': 'string', 'description': 'an install prefix or a build tree'}}, ['name', 'suite'])},
                  'flexiblas': lists,
-                 'threads': run['threads'], 'layout': run['layout'], 'cache': run['cache'],
+                 'threads': run['threads'], 'layout': run['layout'], 'cache': run['cache'], 'fill': run['fill'],
                  'iterations': run['iterations'], 'warmup_time': run['warmup_time'],
                  'min_time': run['min_time'], 'max_time': run['max_time']}, ['name'])},
             {'name': 'read_result',

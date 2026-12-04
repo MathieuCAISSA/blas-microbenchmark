@@ -176,7 +176,7 @@ static void bmb_print_run(FILE *out, const bmb_result_set_t *rs, const bmb_machi
                 "own, the first of CPUs %s; a sample is the slowest instance's time, the rates "
                 "are their sum\n", rs->star_cpus);
     }
-    fprintf(out, "# operands: aligned to %u bytes", rs->align);
+    fprintf(out, "# operands: %s fill, aligned to %u bytes", rs->fill, rs->align);
     if (rs->layout != NULL && !rs->packed) {
         fprintf(out, ", leading dimensions + %u", rs->ld_pad);
     }
@@ -529,6 +529,7 @@ static void bmb_print_json_run(FILE *out, const bmb_result_set_t *rs, const bmb_
         fprintf(out, "    \"batch\": %u,\n", rs->batch);
     }
     fprintf(out, "    \"cache\": \"%s\",\n", rs->cache_cold ? "cold" : "hot");
+    fprintf(out, "    \"fill\": \"%s\",\n", rs->fill);
     if (rs->star_cpus != NULL) {
         fprintf(out, "    \"star\": {");
         fprintf(out, "\"cpus\": \"%s\"},\n", rs->star_cpus);

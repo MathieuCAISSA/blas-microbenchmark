@@ -103,6 +103,18 @@ int bmb_verify_close(const char *what, const double *got, const double *want,
                      const double *scale, size_t n, double tol,
                      char *msg, size_t size);
 
+/* --fill subnormal (#335): from then on, bmb_verify_close() allows
+ * (tol + rel) * scale[i] + tol * min_normal, where it allowed tol *
+ * scale[i]. A subnormal result is rounded in absolute terms, to a multiple
+ * of the smallest subnormal, which a tolerance relative to the size of
+ * the terms does not count: rel covers it where the terms are subnormal
+ * products, and tol * min_normal, as many smallest subnormals as tol
+ * counts rounding errors, where they are smaller still (a product with
+ * alpha 1e-6, which may round to zero). A library that flushes subnormal
+ * results to zero is still caught: it is off by the whole result. Called
+ * by the fill (bmb_prec.h) with its precision's values. */
+void bmb_verify_set_subnormal(double rel, double min_normal);
+
 /* A deterministic vector for the random projection: magnitudes in
  * [0.5, 1], signs mixed, so that no element of the result is weighted
  * down to nothing. */

@@ -61,7 +61,7 @@ $ bmb_dgemm -m 512:2048
 # affinity: CPUs 0-13
 # command: bmb_dgemm -m 512:2048
 # run: 0.2 s and 1 call of warm-up, 10 samples, batch size chosen per point, hot cache
-# operands: aligned to 64 bytes, leading dimensions + 0
+# operands: pattern fill, aligned to 64 bytes, leading dimensions + 0
 # arguments: trans NN, batch_count 1, batch_mode loop
 # compiler: gcc 13.3.0, CFLAGS -g -O2 -fopenmp
 # routine: dgemm

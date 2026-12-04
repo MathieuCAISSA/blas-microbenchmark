@@ -68,7 +68,7 @@ bmb_dgemm -m 1024:8192 -l "turbo off" -o results/turbo-off.json</pre>
 
 <h2 id="fair">A fair comparison</h2>
 <ul>
-<li><b>The same operands.</b> Every library gets the same values, scalars, sizes, alignment and layout: the benchmarks fill the operands themselves, the same way whatever the library, with no subnormals, NaN or infinities, which some processors and libraries handle more slowly. Only the library differs (<a href="measuring.html#The_operands">The operands</a>).</li>
+<li><b>The same operands.</b> Every library gets the same values, scalars, sizes, alignment and layout: the benchmarks fill the operands themselves, the same way whatever the library, with no subnormals, NaN or infinities, which some processors and libraries handle more slowly. Only the library differs (<a href="measuring.html#The_operands">The operands</a>). <code>--fill</code> gives them other values, random, subnormal or zero, the same for every library too, and each a series of its own in the report.</li>
 <li><b>One after the other.</b> <code>bmb_suite</code> runs the libraries in turn, so a machine heating up or a job started meanwhile can favour one: run it four times or more, each time into a directory of its own, and give <code>bmb_report</code> every directory (<a href="#noise">Is the difference real?</a>).</li>
 <li><b>Same machine, same conditions.</b> A comparison across machines measures the machines.</li>
 <li><b>A steady frequency.</b> The <code>performance</code> governor and turbo off, if you can; the benchmark warns when they are not, and the report says under what conditions each series ran.</li>
