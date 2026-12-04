@@ -1,12 +1,12 @@
 #!/bin/sh
 # Checks bmb_mcp (#262), the MCP server, through its standard input as a
 # client drives it: the handshake, every tool on this build tree at tiny
-# sizes (the routines, the machine, a benchmark run and read back, the
-# suite, the report), each refusal before anything runs (a path outside
-# the results directory, more threads than CPUs, a name taken, an
-# argument the tool or the benchmark does not take), a run past the
-# memory limit, one past the time cap, a wrong result, and messages that
-# are not requests. SKIPs without python3.
+# sizes (the routines, the machine, a benchmark run and read back, one on
+# operands read from files, the suite, the report), each refusal before
+# anything runs (a path outside the results directory, more threads
+# than CPUs, a name taken, an argument the tool or the benchmark does not
+# take), a run past the memory limit, one past the time cap, a wrong
+# result, and messages that are not requests. SKIPs without python3.
 set -e
 
 R=./bmb_mcp
@@ -68,7 +68,12 @@ over=$(( $(nproc) + 1 ))
     echo '{"jsonrpc":"2.0","id":19,"method":"no/such"}'
     echo 'not json'
     echo '{"jsonrpc":"2.0","id":21,"method":"ping"}'
+    call 22 run_benchmark "{\"routine\":\"ddot\",\"inputs\":{\"X\":[\"in/x.mtx\"],\"Y\":[\"in/x.mtx\"]},\"name\":\"files\",$fast}"
+    call 23 run_benchmark '{"routine":"ddot","inputs":{"X":["../x.mtx"]}}'
 } >"$T/requests"
+# --input's files (#336), inside the results directory.
+mkdir -p "$T/results/in"
+printf '%%%%MatrixMarket matrix array real general\n3 1\n1\n2\n3\n' >"$T/results/in/x.mtx"
 $R --results-dir "$T/results" <"$T/requests" >"$T/responses" 2>"$T/err" || fail "bmb_mcp failed: $(cat "$T/err")"
 grep -q '^    "fill": "random",$' "$T/results/gemm-nt.json" || fail "run_benchmark dgemm: not run with --fill random"
 
@@ -97,7 +102,7 @@ lines = [json.loads(l) for l in open(T + '/responses')]
 by = {}
 for m in lines:
     by.setdefault(m.get('id'), m)
-check(len(lines) == 21, '%d responses for 20 requests and a line that is not JSON, the notification unanswered' % len(lines))
+check(len(lines) == 23, '%d responses for 22 requests and a line that is not JSON, the notification unanswered' % len(lines))
 def result(i):
     return by.get(i, {}).get('result', {})
 def text(i):
@@ -139,6 +144,13 @@ check(by.get(18, {}).get('error', {}).get('code') == -32602, 'an unknown tool: n
 check(by.get(19, {}).get('error', {}).get('code') == -32601, 'an unknown method: not -32601')
 check(by.get(None, {}).get('error', {}).get('code') == -32700, 'a line that is not JSON: not -32700')
 check(by.get(21, {}).get('result') == {}, 'ping')
+files = result(22).get('structuredContent', {})
+check(result(22).get('isError') is False and [r.get('dim1') for r in files.get('rows', [])] == [3],
+      'run_benchmark ddot on files: %s' % text(22))
+saved = json.load(open(os.path.join(T, 'results', 'files.json')))
+check(saved.get('run', {}).get('inputs', [{}])[0].get('X', {}).get('file', '').endswith('/in/x.mtx'),
+      'run_benchmark ddot on files: the files not recorded')
+refused(23, 'outside the results directory')
 
 for f, words in (('memory', 'MB of operands'), ('time', 'time cap'), ('wrong', 'Wrong result')):
     r = json.loads(open(os.path.join(T, f)).read())['result']

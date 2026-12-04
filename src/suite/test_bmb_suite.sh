@@ -72,12 +72,15 @@ refused 'is neither quick, full nor a file' -o "$T/none" --profile "$T/nowhere"
 for w in -o -ox --output=x --out -f -fcsv --output-format=csv --peak-gflops=8 --peak-gf; do
     refused "$w: bmb_suite sets -o and -f itself" -o "$T/none" -- -i 1 "$w"
 done
+for w in --input=A=a.mtx --inp --in; do
+    refused "$w: a set of files belongs to one routine's operands" -o "$T/none" -- -i 1 "$w"
+done
 mkdir "$T/full"
 : >"$T/full/old.json"
 refused 'already holds files' -o "$T/full"
 : >"$T/file"
 refused 'is not a directory' -o "$T/file"
-pass "refused, before anything runs: no -o, a bad option or list, a routine or profile unknown, nothing selected, -o, -f or the peak passed on, a directory holding files"
+pass "refused, before anything runs: no -o, a bad option or list, a routine or profile unknown, nothing selected, -o, -f, the peak or --input passed on, a directory holding files"
 
 # The paths a run takes rarely (#280): a directory under a file, which
 # cannot be made; a --blas path with a newline; a profile file that cannot
@@ -103,7 +106,9 @@ profile 'level1 -v 64' 'level1 -v 32'
 refused "profile:2: level1 is given twice" -o "$T/none" --profile "$T/profile"
 profile 'ddot -v 64 -o x.json'
 refused "gives -o: bmb_suite sets -o and -f itself" -o "$T/none" --profile "$T/profile"
-pass "a profile with a line that is neither a level nor a routine, one given twice, or -o: refused"
+profile 'dgemm -m 8 --input A=a.mtx'
+refused "gives --input: a set of files belongs to one routine's operands" -o "$T/none" --profile "$T/profile"
+pass "a profile with a line that is neither a level nor a routine, one given twice, -o or --input: refused"
 
 # ---- what is selected, through -n ----
 # run_n ARG...: bmb_suite -n ARG...; the commands it prints, in $T/cmds.

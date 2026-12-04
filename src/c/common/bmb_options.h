@@ -36,6 +36,18 @@ typedef enum { BMB_FILL_PATTERN, BMB_FILL_RANDOM, BMB_FILL_SUBNORMAL, BMB_FILL_Z
 /* A bmb_fill_t's name, as --fill takes it and the results record it. */
 const char *bmb_fill_name(int fill);
 
+/* --input (#336): an operand read from files, NAME=FILE[,FILE...], one
+ * file a point. The operands given are at most BMB_MAX_INPUTS, each
+ * named by a letter or two (A, B, C, X, Y...), and each gives as many
+ * files as the others: file k of each makes point k, the set k. */
+#define BMB_MAX_INPUTS 8
+#define BMB_MAX_INPUT_NAME 7
+typedef struct {
+    char name[BMB_MAX_INPUT_NAME + 1]; /* in upper case */
+    char *list;                        /* the files, each ended by a NUL */
+    const char **files;                /* into list, one a set */
+} bmb_input_spec_t;
+
 typedef struct {
     size_t values[BMB_MAX_SWEEP_POINTS]; /* measured in this order */
     size_t count;
@@ -100,6 +112,11 @@ typedef struct {
     int cache_cold;           /* -k, --cache cold: each timed call finds its
                                * operands out of the caches (#160) */
     int fill;                 /* --fill: a bmb_fill_t (#335) */
+    /* --input (#336): the operands read from files, and the sets of them,
+     * each a point; 0 and 0 without. */
+    bmb_input_spec_t inputs[BMB_MAX_INPUTS];
+    size_t input_count;
+    size_t input_sets;
     unsigned int align;       /* -a, --align: the bytes every operand is
                                * aligned to (#163) */
     unsigned int ld_pad;      /* -p, --ld-pad: what is added to a matrix's

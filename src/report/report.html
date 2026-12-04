@@ -360,12 +360,35 @@ details[open] > summary { margin-bottom: 12px; }
    *                                                                    *
    * A series is routine + identity, where the identity is backend +    *
    * BLAS version string + CPU + label (#1, decision 1), with layout,   *
-   * cache, fill, padding and arguments (#7, #160, #335, #163, #221).   *
+   * cache, fill, input files, padding and arguments (#7, #160, #335,  *
+   * #336, #163, #221).                                                 *
    * Files sharing a series merge into one curve; a point measured in   *
    * more than one file keeps the fastest, as the benchmarks already do *
    * between samples, and the duplicate is recorded so the page can say *
    * so.                                                                *
    * ------------------------------------------------------------------ */
+
+  /* --input's sets (#336), as a key: each file's operand and SHA-256, set
+   * after set; "" without. */
+  function inputsKey(sets) {
+    if (!Array.isArray(sets)) { return ""; }
+    return sets.map(function (set) {
+      return Object.keys(set || {}).sort().map(function (name) {
+        return name + "=" + ((set[name] && set[name].sha256) || "");
+      }).join(",");
+    }).join(";");
+  }
+
+  /* Eight hexadecimal digits of a string's FNV-1a hash: a short name for
+   * a long key, the same in every report. */
+  function shortHash(text) {
+    var h = 0x811c9dc5, i;
+    for (i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
 
   function shortBlas(blas) { return blas.split(/\s+/).slice(0, 2).join(" "); }
 
@@ -408,6 +431,11 @@ details[open] > summary { margin-bottom: 12px; }
        * subnormal ones) or the work a library does (zeros), so a series
        * of their own. Files before it had the pattern. */
       var fill = (r.run && r.run.fill) || "pattern";
+      /* --input (#336): operands read from files, other values, which
+       * belong to other series: the files' SHA-256s, every set's, are
+       * the key, and a hash of them names the series. Files before it,
+       * and runs without it, had none. */
+      var inputs = inputsKey(r.run && r.run.inputs);
       /* --ld-pad (#163): a storage of its own, as the layout is. Files
        * before it, and vector routines, had none. */
       var pad = (r.run && r.run.ld_pad) || 0;
@@ -419,13 +447,13 @@ details[open] > summary { margin-bottom: 12px; }
       /* --star (#173): instances of one thread, each on its core, not a
        * call split across threads; at the same count, another thing. */
       var star = (r.run && r.run.star) ? "star" : "";
-      var key = [r.backend, blasKey(r.blas), machine.cpu || "", r.label || "", layout, cache, fill, pad,
-                 variant, star].join("\u0001");
+      var key = [r.backend, blasKey(r.blas), machine.cpu || "", r.label || "", layout, cache, fill, inputs,
+                 pad, variant, star].join("\u0001");
       var id = identities[key];
       if (!id) {
         id = identities[key] = {
           key: key, backend: r.backend || "unknown", blas: r.blas || "",
-          cpu: machine.cpu || "", label: r.label || "", layout: layout, cache: cache, fill: fill, pad: pad,
+          cpu: machine.cpu || "", label: r.label || "", layout: layout, cache: cache, fill: fill, inputs: inputs, pad: pad,
           variant: variant, star: star, machine: machine,
           versions: {}, dates: [], files: [], verifiedFiles: [], frequencies: [], runs: [], commands: [], kernels: []
         };
@@ -594,6 +622,7 @@ details[open] > summary { margin-bottom: 12px; }
       if (id.layout === "col") { parts.push("column-major"); }
       if (id.cache === "cold") { parts.push("cold cache"); }
       if (id.fill !== "pattern") { parts.push(id.fill + " fill"); }
+      if (id.inputs) { parts.push("files " + shortHash(id.inputs)); }
       if (id.pad) { parts.push("ld + " + id.pad); }
       if (id.variant) { parts.push(id.variant); }
       if (id.star) { parts.push("star"); }
@@ -1725,7 +1754,8 @@ details[open] > summary { margin-bottom: 12px; }
        * versions so named are one history, not one label each. */
       var v = versionOf(id.blas);
       var label = v ? id.label.split(v).join("") : id.label;
-      var key = [id.backend, id.cpu, label, id.layout, id.cache, id.fill, id.pad, id.variant, id.star].join("\u0001");
+      var key = [id.backend, id.cpu, label, id.layout, id.cache, id.fill, id.inputs, id.pad, id.variant,
+                 id.star].join("\u0001");
       if (!groups[key]) { groups[key] = []; order.push(key); }
       groups[key].push(id);
     });

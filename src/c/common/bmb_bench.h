@@ -62,6 +62,26 @@ typedef double (*bmb_bench_footprint_fn)(size_t dim1, size_t dim2);
  * operands before it, and again before timing, as usual. */
 typedef int (*bmb_bench_verify_fn)(void *ctx, char *msg, size_t size);
 
+/* --input (#336): an operand a file can give, and the sizes of its
+ * matrix as the routine stores it and passes it to the BLAS, each a
+ * BMB_DIM_*: dim1, dim2, dim3 (GEMM's K), or 1, a vector's columns. When
+ * `when` holds (A's --trans letter not N, B's, or --side R), rows_t and
+ * cols_t instead: a transposed A is stored K x M. A band matrix (#246) is
+ * given whole, N x N, and its K, dim2, is how far from the diagonal its
+ * nonzero elements reach: either side (BMB_SHAPE_BAND), or in --uplo's
+ * triangle (BMB_SHAPE_BAND_UPLO). A table ends with a NULL name. */
+enum { BMB_DIM_1 = 1, BMB_DIM_2, BMB_DIM_3, BMB_DIM_ONE };
+enum { BMB_WHEN_NEVER, BMB_WHEN_TRANS_A, BMB_WHEN_TRANS_B, BMB_WHEN_SIDE_R };
+enum { BMB_SHAPE_FULL, BMB_SHAPE_BAND, BMB_SHAPE_BAND_UPLO };
+
+typedef struct {
+    const char *name;
+    unsigned char rows, cols;
+    unsigned char when;
+    unsigned char rows_t, cols_t;
+    unsigned char shape;
+} bmb_operand_spec_t;
+
 /* The exit status of a run that --verify stopped on a wrong result. */
 #define BMB_EXIT_WRONG_RESULT 2
 
@@ -121,6 +141,12 @@ typedef struct {
      * multiplies two operands together, each then scaled half as far, so
      * that their products are subnormal (bmb_prec.h). */
     int fill_alone;
+    /* --input (#336): the operands a file can give, NULL for none; and
+     * whether the routine's elements are complex, and their bytes, which
+     * BMB_OPERANDS() (bmb_prec.h) sets with the table. */
+    const bmb_operand_spec_t *operands;
+    int operands_complex;
+    int operand_bytes;
 
     bmb_bench_setup_fn setup;
     bmb_bench_call_fn call;
@@ -181,6 +207,18 @@ int bmb_bench_fill_alone(void);
 /* Sets what the two above return, as bmb_benchmark_main() does from the
  * command line. Exported for the fills' unit test. */
 void bmb_bench_set_fill(int fill, int alone);
+
+/* For setup() (#336): the values --input's file gives operand name at the
+ * point being measured, its rows x cols elements row by row, as doubles,
+ * each complex one a (real, imaginary) pair; NULL when no file gives it,
+ * and the operand takes --fill's values. The sizes are the point's, which
+ * the files gave: setup() knows them. bmb_operand() and the others of
+ * bmb_prec.h copy them. */
+const double *bmb_bench_input(const char *name);
+
+/* Sets the values bmb_bench_input() returns for name, NULL for none, as
+ * the driver does at each point. Exported for the copies' unit test. */
+void bmb_bench_set_input(const char *name, const double *values);
 
 /* The exit status of a run --batch-mode asked of a library that has no
  * such call: Automake's SKIP, so that make check says so. */

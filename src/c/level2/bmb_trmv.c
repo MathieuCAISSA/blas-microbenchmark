@@ -87,7 +87,9 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
             ctx->a[BMB_PARTS * i * lda + j] = BMB_R(0.0);
         }
     }
-    bmb_fill(ctx->x0, n, 0, 37);
+    /* A file's A (#336) in place of it. */
+    bmb_operand_file("A", ctx->a, n, n, lda, ctx->col);
+    bmb_operand_vector("X", ctx->x0, n, 0, 37);
     memcpy(ctx->x, ctx->x0, n * BMB_ELEM_BYTES);
 
     return ctx;
@@ -174,11 +176,19 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, N x N, its triangle --uplo gives read, and x, of N elements. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_1, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(trmv);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Matrix dim (N)";
     bench.dim2_label = NULL;
     bench.use_vector_range = 0;

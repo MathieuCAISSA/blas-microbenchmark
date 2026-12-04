@@ -28,7 +28,9 @@ The library and its version (`backend`, `blas`), the kernels it chose,
 the CPU, its caches and frequency settings, the date, and the run:
 command, samples, threads, the CPUs it could use, the variables set, the
 routine's arguments (`trans`, `uplo`, ...), layout, cache state, the
-operands' fill (`run.fill`: `pattern`, `random`, `subnormal`, `zero`) and
+operands' fill (`run.fill`: `pattern`, `random`, `subnormal`, `zero`), the
+files operands were read from (`run.inputs`, each with its SHA-256, and
+each result's `set`) and
 padding; the integers the library takes (`blas_int_bits`, 64 in an ILP64
 build); a GEMM's input and accumulation types where they are not its
 output's (`types`: sbgemm's bf16 into fp32); and `run.star` for a run of

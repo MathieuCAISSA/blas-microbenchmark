@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "bmb_prec.h"
 
@@ -61,6 +62,34 @@ static inline void bmb_band_matvec(size_t m, size_t n, size_t kl, size_t ku, cha
             yabs[i] += fabs(x[i]);
         }
     }
+}
+
+/* --input (#336): operand name's N x N matrix, as its file gives it
+ * whole, kept in band storage: the elements within KL below the diagonal
+ * and KU above, the rest of the array zero; 1 then, and 0, ab untouched,
+ * when no file gives it. The driver took K from the file: nothing
+ * nonzero lies outside the band. */
+static inline int bmb_operand_band(const char *name, bmb_real_t *ab, size_t n, size_t kl, size_t ku,
+                                   size_t lda, int col)
+{
+    const double *v = bmb_bench_input(name);
+    size_t i, j, p;
+
+    if (v == NULL) {
+        return 0;
+    }
+    memset(ab, 0, n * lda * BMB_ELEM_BYTES);
+    for (i = 0; i < n; i++) {
+        const size_t hi = ku < n - 1 - i ? i + ku : n - 1;
+
+        for (j = i > kl ? i - kl : 0; j <= hi; j++) {
+            for (p = 0; p < BMB_PARTS; p++) {
+                ab[BMB_PARTS * bmb_band_index(i, j, kl, ku, lda, col) + p] =
+                    (bmb_real_t) v[BMB_PARTS * (i * n + j) + p];
+            }
+        }
+    }
+    return 1;
 }
 
 #endif /* BMB_BAND_H */

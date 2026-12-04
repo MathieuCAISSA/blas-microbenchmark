@@ -6,7 +6,8 @@
  * an alignment posix_memalign() takes and a padding that keeps every
  * matrix size within the ceiling (#163), times within an hour, a spread
  * within 100 %, a --min-time not past --max-time (#164), a peak up to
- * 10^6 (#249), a fill it can name (#335) -- then described
+ * 10^6 (#249), a fill it can name (#335), --input's operands apart and
+ * their files as many (#336) -- then described
  * into buffers of every small size. A crash, a
  * sanitizer report or a broken promise aborts.
  *
@@ -129,6 +130,33 @@ static void check_options(const bmb_options_t *opts)
     check(opts->batch_count <= BMB_MAX_BATCH_COUNT && opts->batch_mode >= -1 && opts->batch_mode <= BMB_BATCH_STRIDED,
           "a batch count or mode out of bounds");
     check(opts->fill >= BMB_FILL_PATTERN && opts->fill <= BMB_FILL_ZERO, "a fill bmb_fill_name() cannot name");
+    /* --input (#336): each operand named, in upper case, apart from the
+     * others, with as many files as they, none empty, and no size
+     * option beside them. */
+    check(opts->input_count <= BMB_MAX_INPUTS && (opts->input_count == 0) == (opts->input_sets == 0)
+          && opts->input_sets <= BMB_MAX_SWEEP_POINTS, "--input counts out of bounds");
+    {
+        size_t i, j, k;
+
+        for (i = 0; i < opts->input_count; i++) {
+            const char *name = opts->inputs[i].name;
+
+            check(name[0] != '\0' && strlen(name) <= BMB_MAX_INPUT_NAME
+                  && strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == strlen(name),
+                  "an --input name not upper-case letters and digits");
+            for (j = 0; j < i; j++) {
+                check(strcmp(name, opts->inputs[j].name) != 0, "an --input operand given twice");
+            }
+            for (k = 0; k < opts->input_sets; k++) {
+                check(opts->inputs[i].files[k][0] != '\0' && strchr(opts->inputs[i].files[k], ',') == NULL,
+                      "an --input file empty, or with a comma");
+            }
+        }
+        check(opts->input_count == 0
+              || (!opts->vector_size_set && !opts->matrix_dim1_set && !opts->matrix_dim2_set
+                  && !opts->matrix_dim3_set && opts->batch_count <= 1),
+              "--input with a size option or a batch");
+    }
     check(opts->align >= sizeof(void *) && (opts->align & (opts->align - 1)) == 0,
           "an alignment posix_memalign() refuses");
     check(opts->warmup_time >= 0.0 && opts->warmup_time <= 3600.0 && opts->min_time >= 0.0

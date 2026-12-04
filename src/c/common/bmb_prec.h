@@ -18,6 +18,7 @@
 #include <float.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "bmb_bench.h"
 #include "bmb_verify.h"
@@ -324,6 +325,64 @@ static inline void bmb_fill_rhs(bmb_real_t *x, size_t count)
     }
     bmb_fill_finish(x, count, fill);
 }
+
+/* --input (#336). bmb_operand_file(name, x, rows, cols, ld, col): when
+ * --input gives operand name at this point, its rows x cols elements
+ * copied into x as the routine stores the matrix, each row (each column
+ * with col) ld elements from the last, rounded to the routine's
+ * precision, the rest of the outer x ld elements zero; 1 then, and 0,
+ * x untouched, when no file gives it. A vector is n x 1, ld 1, col 0. */
+static inline int bmb_operand_file(const char *name, bmb_real_t *x, size_t rows, size_t cols,
+                                   size_t ld, int col)
+{
+    const double *v = bmb_bench_input(name);
+    size_t i, j, p;
+
+    if (v == NULL) {
+        return 0;
+    }
+    memset(x, 0, (col ? cols : rows) * ld * BMB_ELEM_BYTES);
+    for (i = 0; i < rows; i++) {
+        for (j = 0; j < cols; j++) {
+            for (p = 0; p < BMB_PARTS; p++) {
+                x[BMB_PARTS * (col ? j * ld + i : i * ld + j) + p] =
+                    (bmb_real_t) v[BMB_PARTS * (i * cols + j) + p];
+            }
+        }
+    }
+    return 1;
+}
+
+/* bmb_operand(name, x, rows, cols, ld, col, re, im): the file's values as
+ * bmb_operand_file() copies them, or bmb_fill()'s over the outer x ld
+ * elements, offsets re and im, when no file gives them. */
+static inline void bmb_operand(const char *name, bmb_real_t *x, size_t rows, size_t cols, size_t ld,
+                               int col, size_t re, size_t im)
+{
+    if (!bmb_operand_file(name, x, rows, cols, ld, col)) {
+        bmb_fill(x, (col ? cols : rows) * ld, re, im);
+    }
+}
+
+/* The same for a vector of n elements, and for a right-hand side, which
+ * bmb_fill_rhs() fills when no file gives it. */
+static inline void bmb_operand_vector(const char *name, bmb_real_t *x, size_t n, size_t re, size_t im)
+{
+    bmb_operand(name, x, n, 1, 1, 0, re, im);
+}
+
+static inline void bmb_operand_rhs(const char *name, bmb_real_t *x, size_t n)
+{
+    if (!bmb_operand_file(name, x, n, 1, 1, 0)) {
+        bmb_fill_rhs(x, n);
+    }
+}
+
+/* In main(): the operands a file can give (bmb_benchmark_t.operands),
+ * with this precision's kind and size of element. */
+#define BMB_OPERANDS(bench, table)                                                                  \
+    ((bench).operands = (table), (bench).operands_complex = BMB_COMPLEX,                            \
+     (bench).operand_bytes = (int) sizeof(bmb_real_t))
 
 /* bmb_to_double(dst, src, count): count elements of the routine's
  * precision, as the doubles --verify's references take (BMB_PARTS each);

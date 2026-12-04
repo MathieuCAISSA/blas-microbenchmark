@@ -701,6 +701,13 @@
       ]);
       eq(R.historyGroups(m.identities).length, 2, "and by their fill (#335): the pattern's and random's");
 
+      var files = { run: { inputs: [{ A: { file: "a.mtx", sha256: "aa" } }] } };
+      m = R.buildModel([
+        v("a.json", "0.3.9", base), v("b.json", "0.3.26", base), v("c.json", "0.3.28", base),
+        v("d.json", "0.3.9", base, files), v("e.json", "0.3.26", base, files), v("f.json", "0.3.28", base, files)
+      ]);
+      eq(R.historyGroups(m.identities).length, 2, "and by their input files (#336): the fill's and the files'");
+
       var padded = { run: { ld_pad: 8 } };
       m = R.buildModel([
         v("a.json", "0.3.9", base), v("b.json", "0.3.26", base), v("c.json", "0.3.28", base),
@@ -807,6 +814,26 @@
          "another fill is its own series, named so; the pattern keeps the plain name");
       eq(byName(m, "openblas").files, ["old.json", "pattern.json"],
          "files without a fill (before 1.11) merge with the pattern's");
+    });
+
+    /* ---- --input (#336) ---- */
+
+    test("input files", function () {
+      var a = { A: { file: "a.mtx", sha256: "aa" }, B: { file: "b.mtx", sha256: "bb" } };
+      var c = { A: { file: "a.mtx", sha256: "cc" }, B: { file: "b.mtx", sha256: "bb" } };
+      var m = R.buildModel([
+        entry("fill.json", { rows: [[1, 8, null, 1e-6, 1, 8]] }),
+        entry("one.json", { run: { inputs: [a] }, rows: [[1, 3, null, 1e-6, 1, 8]] }),
+        entry("again.json", { run: { inputs: [{ B: a.B, A: a.A }] }, rows: [[2, 3, null, 1e-6, 1, 8]] }),
+        entry("other.json", { run: { inputs: [c] }, rows: [[1, 3, null, 1e-6, 1, 8]] })
+      ]);
+      eq(m.identities.length, 3, "operands from other files are another series, the fill's a third");
+      eq(byName(m, "openblas").files, ["fill.json"], "the fill's series keeps the plain name");
+      var named = m.identities.filter(function (id) { return id.inputs; });
+      eq(named.map(function (id) { return /^openblas · files [0-9a-f]{8}$/.test(id.name); }), [true, true],
+         "a series from files is named by a hash of them");
+      eq(named.map(function (id) { return id.files.length; }).sort(), [1, 2],
+         "the same files, in either order of their operands, make one series");
     });
 
     /* ---- Inputs of another type (#322) ---- */

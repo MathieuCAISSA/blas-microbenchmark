@@ -79,8 +79,10 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
                 (i == j) ? (bmb_real_t) (n + 1) : bmb_off_diagonal(i, j, n);
         }
     }
+    /* A file's A (#336) in place of it. */
+    bmb_operand_packed("A", ctx->ap, n, ctx->col, ctx->uplo);
     /* Away from zero, so that the solution stays of the size of x. */
-    bmb_fill_rhs(ctx->x0, n);
+    bmb_operand_rhs("X", ctx->x0, n);
     memcpy(ctx->x, ctx->x0, n * BMB_ELEM_BYTES);
 
     return ctx;
@@ -160,11 +162,19 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, N x N, given whole, its triangle --uplo gives packed, and x, of N elements. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_1, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(tpsv);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Matrix dim (N)";
     bench.dim2_label = NULL;
     bench.use_vector_range = 0;

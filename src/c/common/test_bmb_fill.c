@@ -14,7 +14,8 @@
  * same from call to call, and of their own for each operand; subnormal
  * ones, the pattern scaled so that two make a subnormal product, or so
  * that they are subnormal themselves for a routine whose operands meet
- * fixed values only; zeros. */
+ * fixed values only; zeros. And --input's values (#336), copied where
+ * the routine stores its operand (bmb_operand). */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -191,6 +192,47 @@ int main(void)
         }
         if (failures == before) {
             ok("zero: +0 everywhere; the right-hand sides from 1 to 1.99, or in [1, 2) at random");
+        }
+    }
+
+    /* --input's values (#336), copied where the routine keeps its
+     * operand: a 2 x 3 matrix given row by row, stored row-major with a
+     * leading dimension of 4, then column-major with 3, the padding 0;
+     * the fill where no file gives the operand. */
+    {
+        static const double v[6] = {1, 2, 3, 4, 5, 6};
+        static const double row[8] = {1, 2, 3, 0, 4, 5, 6, 0};
+        static const double col[9] = {1, 4, 0, 2, 5, 0, 3, 6, 0};
+        bmb_real_t a[9], f[9];
+        int before = failures;
+        size_t i;
+
+        bmb_bench_set_fill(BMB_FILL_PATTERN, 0);
+        bmb_bench_set_input("A", v);
+        bmb_operand("A", a, 2, 3, 4, 0, 0, 0);
+        for (i = 0; i < 8; i++) {
+            if (fabs((double) a[i] - row[i]) > 0.0) {
+                fail("--input: row-major, not the file's values, ld 4", i, a[i]);
+            }
+        }
+        bmb_operand("A", a, 2, 3, 3, 1, 0, 0);
+        for (i = 0; i < 9; i++) {
+            if (fabs((double) a[i] - col[i]) > 0.0) {
+                fail("--input: column-major, not the file's values, ld 3", i, a[i]);
+            }
+        }
+        bmb_bench_set_input("A", NULL);
+        bmb_operand("A", a, 2, 3, 4, 0, 5, 9);
+        bmb_fill(f, 8, 5, 9);
+        if (memcmp(a, f, 8 * sizeof(a[0])) != 0) {
+            fail("--input: without a file, not the fill", 0, a[0]);
+        }
+        bmb_operand_vector("X", a, 3, 5, 9);
+        if (memcmp(a, f, 3 * sizeof(a[0])) != 0) {
+            fail("--input: an operand no file names, not the fill", 0, a[0]);
+        }
+        if (failures == before) {
+            ok("--input: a file's values where the routine stores them, either layout, the padding 0; the fill without");
         }
     }
     return failures == 0 ? 0 : 1;

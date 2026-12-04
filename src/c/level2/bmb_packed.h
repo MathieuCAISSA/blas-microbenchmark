@@ -67,4 +67,28 @@ static inline void bmb_packed_matvec(int sym, char uplo, char trans, char diag, 
     }
 }
 
+/* --input (#336): operand name's N x N matrix, as its file gives it
+ * whole, its triangle --uplo gives packed; 1 then, and 0, ap untouched,
+ * when no file gives it. */
+static inline int bmb_operand_packed(const char *name, bmb_real_t *ap, size_t n, int col, char uplo)
+{
+    const double *v = bmb_bench_input(name);
+    size_t i, j, p;
+
+    if (v == NULL) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        const size_t lo = uplo == 'U' ? i : 0, hi = uplo == 'U' ? n : i + 1;
+
+        for (j = lo; j < hi; j++) {
+            for (p = 0; p < BMB_PARTS; p++) {
+                ap[BMB_PARTS * bmb_packed_index(i, j, n, col, uplo) + p] =
+                    (bmb_real_t) v[BMB_PARTS * (i * n + j) + p];
+            }
+        }
+    }
+    return 1;
+}
+
 #endif /* BMB_PACKED_H */
