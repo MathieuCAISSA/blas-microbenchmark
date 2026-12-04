@@ -39,6 +39,9 @@ void bmb_result_set_init(bmb_result_set_t *rs, const char *routine_name,
     rs->input_type = NULL;
     rs->accumulator_type = NULL;
     rs->star_cpus = NULL;
+    rs->inputs = NULL;
+    rs->input_count = 0;
+    rs->input_sets = 0;
     rs->has_stats = has_stats;
     rs->has_flops = has_flops;
     rs->has_bytes = has_bytes;

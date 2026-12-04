@@ -1,4 +1,5 @@
 #include <cblas.h>
+#include <math.h>
 #include <stdlib.h>
 
 #include "bmb_bench.h"
@@ -39,6 +40,25 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
      * element larger than any other (a real part of 1, where the fill's
      * are at most 0.5), two thirds of the way in, is the answer whatever
      * the library does with ties, and --verify knows it. */
+    if (bmb_operand_file("X", ctx->x, dim1, 1, 1, 0)) {
+        /* A file's x (#336) as it is: the answer is the first element
+         * of the largest |re| + |im|, as BLAS defines it. */
+        double best = -1.0;
+        size_t i;
+
+        for (i = 0; i < dim1; i++) {
+            double a = fabs((double) ctx->x[BMB_PARTS * i]);
+
+#if BMB_COMPLEX
+            a += fabs((double) ctx->x[2 * i + 1]);
+#endif
+            if (a > best) {
+                best = a;
+                ctx->max = i;
+            }
+        }
+        return ctx;
+    }
     bmb_fill(ctx->x, dim1, 0, 31);
     ctx->max = 2 * dim1 / 3;
     ctx->x[BMB_PARTS * ctx->max] = BMB_R(1.0);
@@ -82,11 +102,18 @@ static int verify(void *vctx, char *msg, size_t size)
     return !bmb_verify_close("the index", &got, &want, NULL, 1, 0.0, msg, size);
 }
 
+/* --input (#336): the vector x, of N elements. */
+static const bmb_operand_spec_t operands[] = {
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE_INDEX(amax);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Vector size";
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;

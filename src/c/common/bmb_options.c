@@ -41,7 +41,8 @@
 /* The routine's arguments (#221) have no short option: past the
  * characters, so that getopt_long tells them apart. */
 enum { BMB_OPT_TRANS = 256, BMB_OPT_UPLO, BMB_OPT_SIDE, BMB_OPT_DIAG, BMB_OPT_BATCH_COUNT,
-       BMB_OPT_BATCH_MODE, BMB_OPT_PEAK_GFLOPS, BMB_OPT_PEAK_GBS, BMB_OPT_STAR, BMB_OPT_FILL };
+       BMB_OPT_BATCH_MODE, BMB_OPT_PEAK_GFLOPS, BMB_OPT_PEAK_GBS, BMB_OPT_STAR, BMB_OPT_FILL,
+       BMB_OPT_INPUT };
 
 const char *bmb_batch_mode_name(int mode)
 {
@@ -102,6 +103,7 @@ static const struct option bmb_long_options[] = {
     {"batch-mode",     required_argument, NULL, BMB_OPT_BATCH_MODE},
     {"cache",          required_argument, NULL, 'k'},
     {"fill",           required_argument, NULL, BMB_OPT_FILL},
+    {"input",          required_argument, NULL, BMB_OPT_INPUT},
     {"align",          required_argument, NULL, 'a'},
     {"ld-pad",         required_argument, NULL, 'p'},
     {"warmup-time",    required_argument, NULL, 'w'},
@@ -562,6 +564,8 @@ static void bmb_options_set_defaults(bmb_options_t *opts)
     opts->batch_mode = -1;
     opts->cache_cold = 0;
     opts->fill = BMB_FILL_PATTERN;
+    opts->input_count = 0;
+    opts->input_sets = 0;
     opts->align = BMB_DEFAULT_ALIGN;
     opts->ld_pad = 0;
     opts->ld_pad_set = 0;
@@ -575,6 +579,88 @@ static void bmb_options_set_defaults(bmb_options_t *opts)
     opts->output_file = NULL;
     opts->output_format = BMB_FORMAT_CSV;
     opts->output_format_set = 0;
+}
+
+/* --input NAME=FILE[,FILE...] (#336) into opts->inputs: the name, a
+ * letter or a digit at a time, in upper case, not given before; each
+ * file named, none empty. Files with a comma in their name cannot be
+ * given. */
+static int bmb_parse_input(const char *arg, bmb_options_t *opts)
+{
+    char errbuf[256];
+    const char *eq = strchr(arg, '=');
+    bmb_input_spec_t *in = &opts->inputs[opts->input_count];
+    size_t n, i, count = 1;
+    char *p;
+
+    if (eq == NULL || eq == arg || (size_t) (eq - arg) > BMB_MAX_INPUT_NAME) {
+        bmb_log_error("Invalid value for --input (expected NAME=FILE[,FILE...], the operand's name, "
+                      "A, B, C, X or Y, then its files).");
+        return -1;
+    }
+    n = (size_t) (eq - arg);
+    for (i = 0; i < n; i++) {
+        if (!isalnum((unsigned char) arg[i])) {
+            bmb_log_error("Invalid value for --input: an operand's name is letters and digits (A, B, "
+                          "C, X or Y).");
+            return -1;
+        }
+        in->name[i] = (char) toupper((unsigned char) arg[i]);
+    }
+    in->name[n] = '\0';
+    for (i = 0; i < opts->input_count; i++) {
+        if (strcmp(opts->inputs[i].name, in->name) == 0) {
+            snprintf(errbuf, sizeof(errbuf),
+                     "--input %s given twice: give its files in one, separated by commas.", in->name);
+            bmb_log_error(errbuf);
+            return -1;
+        }
+    }
+    if (opts->input_count == BMB_MAX_INPUTS) {
+        bmb_log_error("Too many --input: no routine has that many operands.");
+        return -1;
+    }
+    for (p = (char *) eq + 1; *p != '\0'; p++) {
+        count += *p == ',';
+    }
+    if (count > BMB_MAX_SWEEP_POINTS) {
+        snprintf(errbuf, sizeof(errbuf), "--input %s: more than %d files, one a point.", in->name,
+                 BMB_MAX_SWEEP_POINTS);
+        bmb_log_error(errbuf);
+        return -1;
+    }
+    in->list = strdup(eq + 1);
+    in->files = malloc(count * sizeof(*in->files));
+    if (in->list == NULL || in->files == NULL) {
+        free(in->list);
+        free((void *) in->files);
+        bmb_log_error("Out of memory while reading --input.");
+        return -1;
+    }
+    in->files[0] = in->list;
+    for (i = 1, p = in->list; *p != '\0'; p++) {
+        if (*p == ',') {
+            *p = '\0';
+            in->files[i++] = p + 1;
+        }
+    }
+    opts->input_count++;
+    for (i = 0; i < count; i++) {
+        if (in->files[i][0] == '\0') {
+            snprintf(errbuf, sizeof(errbuf), "--input %s: a file name is empty.", in->name);
+            bmb_log_error(errbuf);
+            return -1;
+        }
+    }
+    if (opts->input_sets != 0 && count != opts->input_sets) {
+        snprintf(errbuf, sizeof(errbuf),
+                 "--input %s gives %zu files, and --input %s %zu: each gives one a point, as many as "
+                 "the others.", in->name, count, opts->inputs[0].name, opts->input_sets);
+        bmb_log_error(errbuf);
+        return -1;
+    }
+    opts->input_sets = count;
+    return 0;
 }
 
 static int bmb_infer_output_format(const char *filename)
@@ -742,6 +828,12 @@ bmb_options_status_t bmb_options_parse(int argc, char *argv[], bmb_options_t *op
             }
             break;
 
+        case BMB_OPT_INPUT:
+            if (bmb_parse_input(optarg, opts) != 0) {
+                return BMB_OPTIONS_ERROR;
+            }
+            break;
+
         case 'a': {
             unsigned long long value;
 
@@ -858,6 +950,20 @@ bmb_options_status_t bmb_options_parse(int argc, char *argv[], bmb_options_t *op
         opts->output_format = bmb_infer_output_format(opts->output_file) ? BMB_FORMAT_JSON : BMB_FORMAT_CSV;
     }
 
+    /* --input's files give the sizes (#336), and the points: one a set
+     * of them, of one matrix each. */
+    if (opts->input_count != 0
+        && (opts->vector_size_set || opts->matrix_dim1_set || opts->matrix_dim2_set
+            || opts->matrix_dim3_set)) {
+        bmb_log_error("--input's files give the sizes: -v, -m, -M and -K cannot be given with it.");
+        return BMB_OPTIONS_ERROR;
+    }
+    if (opts->input_count != 0 && opts->batch_count > 1) {
+        bmb_log_error("--input gives one matrix of each operand a point: --batch-count cannot be "
+                      "given with it.");
+        return BMB_OPTIONS_ERROR;
+    }
+
     /* Sampling stops at --max-time: a --min-time past it could not be met. */
     if (opts->min_time > opts->max_time) {
         snprintf(errbuf, sizeof(errbuf), "--min-time %g is past --max-time %g.", opts->min_time,
@@ -884,6 +990,14 @@ bmb_options_status_t bmb_options_parse(int argc, char *argv[], bmb_options_t *op
 
 void bmb_options_free(bmb_options_t *opts)
 {
+    size_t i;
+
+    for (i = 0; i < opts->input_count; i++) {
+        free(opts->inputs[i].list);
+        free((void *) opts->inputs[i].files);
+    }
+    opts->input_count = 0;
+    opts->input_sets = 0;
     free(opts->label);
     opts->label = NULL;
     free(opts->output_file);
@@ -935,6 +1049,9 @@ void bmb_options_print_help(const char *prog_name)
         "                                 random: uniform, from a fixed seed; subnormal:\n"
         "                                 products in the subnormal range; zero: every operand\n"
         "                                 zero (default: pattern)\n"
+        "      --input <name>=<files>    read operand name (A, B, C, X or Y) from files, .mtx\n"
+        "                                 (Matrix Market, array) or .npy (NumPy), separated by\n"
+        "                                 commas, one a point; the sizes are the files'\n"
         "  -a, --align <bytes>           align every operand to bytes, a power of two (default: %u)\n"
         "  -p, --ld-pad <n>              add n elements to every matrix's leading dimension\n"
         "                                 (default: 0)\n"

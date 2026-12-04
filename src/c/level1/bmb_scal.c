@@ -43,7 +43,7 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
     }
 
     /* Away from zero, so that no element is scaled into a denormal. */
-    bmb_fill_rhs(ctx->x0, dim1);
+    bmb_operand_rhs("X", ctx->x0, dim1);
     memcpy(ctx->x, ctx->x0, dim1 * BMB_ELEM_BYTES);
 
     return ctx;
@@ -140,11 +140,18 @@ static int verify(void *vctx, char *msg, size_t size)
     return rc;
 }
 
+/* --input (#336): the vector x, of N elements. */
+static const bmb_operand_spec_t operands[] = {
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(scal);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Vector size";
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;
