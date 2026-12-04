@@ -119,6 +119,15 @@ if BMB_COUNTS=1 level1/double/bmb_ddot --star -t 2 -v 16 >/dev/null 2>&1; then
 fi
 star=$((runs - star))
 
+# --input (#336): the files' records and sizes, each set's values, and a
+# band's, read once beforehand for its K.
+input=$runs
+printf '%%%%MatrixMarket matrix array real general\n3 1\n1\n2\n3\n' >"$T/x.mtx"
+printf '%%%%MatrixMarket matrix array real general\n3 3\n4\n1\n0\n1\n4\n1\n0\n1\n4\n' >"$T/a.mtx"
+each_allocation level1/double/bmb_ddot -x 0 -i 1 --input "X=$T/x.mtx,$T/x.mtx" --input "Y=$T/x.mtx,$T/x.mtx"
+each_allocation level2/double/bmb_dgbmv -x 0 -i 1 --input "A=$T/a.mtx" --input "X=$T/x.mtx"
+input=$((runs - input))
+
 test "$n" -eq "$(grep -c '^[a-z]' "${srcdir:-.}/routines.txt")" || fail "$n benchmarks found, not the routines of routines.txt"
 rm -rf "$T"
-echo "ok   $n benchmarks, dgemm under --cache cold ($cold) and in a group call ($batch), and ddot under --star ($star), each of their $runs allocations made to fail in turn: exit 1, \"out of memory\", no crash"
+echo "ok   $n benchmarks, dgemm under --cache cold ($cold) and in a group call ($batch), ddot under --star ($star), and ddot and dgbmv under --input ($input), each of their $runs allocations made to fail in turn: exit 1, \"out of memory\", no crash"
