@@ -591,6 +591,7 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
     const char *eq = strchr(arg, '=');
     bmb_input_spec_t *in = &opts->inputs[opts->input_count];
     size_t n, i, count = 1;
+    const char *q;
     char *p;
 
     if (eq == NULL || eq == arg || (size_t) (eq - arg) > BMB_MAX_INPUT_NAME) {
@@ -620,8 +621,8 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
         bmb_log_error("Too many --input: no routine has that many operands.");
         return -1;
     }
-    for (p = (char *) eq + 1; *p != '\0'; p++) {
-        count += *p == ',';
+    for (q = eq + 1; *q != '\0'; q++) {
+        count += *q == ',';
     }
     if (count > BMB_MAX_SWEEP_POINTS) {
         snprintf(errbuf, sizeof(errbuf), "--input %s: more than %d files, one a point.", in->name,
