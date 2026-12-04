@@ -360,10 +360,11 @@ details[open] > summary { margin-bottom: 12px; }
    *                                                                    *
    * A series is routine + identity, where the identity is backend +    *
    * BLAS version string + CPU + label (#1, decision 1), with layout,   *
-   * cache, padding and arguments (#7, #160, #163, #221). Files sharing *
-   * a series merge into one curve; a point measured in more than one   *
-   * file keeps the fastest, as the benchmarks already do between       *
-   * samples, and the duplicate is recorded so the page can say so.     *
+   * cache, fill, padding and arguments (#7, #160, #335, #163, #221).   *
+   * Files sharing a series merge into one curve; a point measured in   *
+   * more than one file keeps the fastest, as the benchmarks already do *
+   * between samples, and the duplicate is recorded so the page can say *
+   * so.                                                                *
    * ------------------------------------------------------------------ */
 
   function shortBlas(blas) { return blas.split(/\s+/).slice(0, 2).join(" "); }
@@ -403,6 +404,10 @@ details[open] > summary { margin-bottom: 12px; }
       /* --cache cold (#160): another measurement than the hot one, so a
        * series of its own. Files before it were hot. */
       var cache = (r.run && r.run.cache === "cold") ? "cold" : "hot";
+      /* --fill (#335): other values, which can change the speed (the
+       * subnormal ones) or the work a library does (zeros), so a series
+       * of their own. Files before it had the pattern. */
+      var fill = (r.run && r.run.fill) || "pattern";
       /* --ld-pad (#163): a storage of its own, as the layout is. Files
        * before it, and vector routines, had none. */
       var pad = (r.run && r.run.ld_pad) || 0;
@@ -414,13 +419,13 @@ details[open] > summary { margin-bottom: 12px; }
       /* --star (#173): instances of one thread, each on its core, not a
        * call split across threads; at the same count, another thing. */
       var star = (r.run && r.run.star) ? "star" : "";
-      var key = [r.backend, blasKey(r.blas), machine.cpu || "", r.label || "", layout, cache, pad,
+      var key = [r.backend, blasKey(r.blas), machine.cpu || "", r.label || "", layout, cache, fill, pad,
                  variant, star].join("\u0001");
       var id = identities[key];
       if (!id) {
         id = identities[key] = {
           key: key, backend: r.backend || "unknown", blas: r.blas || "",
-          cpu: machine.cpu || "", label: r.label || "", layout: layout, cache: cache, pad: pad,
+          cpu: machine.cpu || "", label: r.label || "", layout: layout, cache: cache, fill: fill, pad: pad,
           variant: variant, star: star, machine: machine,
           versions: {}, dates: [], files: [], verifiedFiles: [], frequencies: [], runs: [], commands: [], kernels: []
         };
@@ -588,6 +593,7 @@ details[open] > summary { margin-bottom: 12px; }
       }
       if (id.layout === "col") { parts.push("column-major"); }
       if (id.cache === "cold") { parts.push("cold cache"); }
+      if (id.fill !== "pattern") { parts.push(id.fill + " fill"); }
       if (id.pad) { parts.push("ld + " + id.pad); }
       if (id.variant) { parts.push(id.variant); }
       if (id.star) { parts.push("star"); }
@@ -1719,7 +1725,7 @@ details[open] > summary { margin-bottom: 12px; }
        * versions so named are one history, not one label each. */
       var v = versionOf(id.blas);
       var label = v ? id.label.split(v).join("") : id.label;
-      var key = [id.backend, id.cpu, label, id.layout, id.cache, id.pad, id.variant, id.star].join("\u0001");
+      var key = [id.backend, id.cpu, label, id.layout, id.cache, id.fill, id.pad, id.variant, id.star].join("\u0001");
       if (!groups[key]) { groups[key] = []; order.push(key); }
       groups[key].push(id);
     });

@@ -119,7 +119,11 @@ a padded series is named so, and results without one are unpadded)
 cache
 .RB ( \-k ;
 a series measured cold is named so, and results from before 1.8.0 count
-as hot)
+as hot),
+fill
+.RB ( \-\-fill ;
+a series of another fill than the pattern is named by it, and results
+from before 1.11.0 count as the pattern)
 and the routine's arguments
 .RB ( \-\-trans ,
 .BR \-\-uplo ,
@@ -133,7 +137,7 @@ and star mode
 .RB ( \-\-star :
 a series of instances, one a core, is named so, beside the threads of
 one call at the same count).
-Files that share all nine make one curve: a sweep extended the next day, or
+Files that share all ten make one curve: a sweep extended the next day, or
 thread counts measured in separate runs, merge on their own.
 A point measured in more than one file is drawn at the fastest
 measurement, and the page says so with the gap, so that a run which did
@@ -141,7 +145,7 @@ not reproduce does not go unnoticed; the others are kept as its runs.
 To compare two conditions on one machine, give each run its own label.
 .SS History of a library
 Series that differ only by the library's version \(em the same backend,
-CPU, label, storage order, padding, cache and arguments \(em make a
+CPU, label, storage order, padding, cache, fill and arguments \(em make a
 history once
 there are three of them; two are the comparison chart's.
 A label that names the version, as
