@@ -153,7 +153,10 @@ reached, the tests' own files left out (`test_*`, and the fuzz targets'
 and BLIS: code that only runs under one of them (a library with no
 version string, a single-threaded one, Netlib's CBLAS layer) counts
 where it runs, and lines inside another backend's `#if` are not compiled,
-so not counted (#132). The per-file summary is on the run's page; the
+so not counted (#132). Inline functions from headers that are not the
+project's are not instrumented (`-fprofile-exclude-files`): BLIS's
+`blis.h` points them, through `#line`, at its own build tree, where
+gcovr cannot find them (#349). The per-file summary is on the run's page; the
 line-by-line HTML report, an lcov file and a Cobertura one are in the
 `coverage-<backend>` artifact. AGENTS.md gives the same commands for a local run.
 The Cobertura file goes to [Codecov](https://codecov.io/gh/MathieuCAISSA/blas-microbenchmark),

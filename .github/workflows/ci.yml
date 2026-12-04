@@ -753,13 +753,17 @@ jobs:
       - name: autoreconf
         run: ./autogen.sh
 
-      # -O0 so that every line maps to code gcov can count.
+      # -O0 so that every line maps to code gcov can count. BLIS's blis.h
+      # (1.1, Ubuntu 26.04) keeps #line directives to its own build tree
+      # (./frame/include/...): its inline functions, not this project's
+      # code, are not instrumented, or gcovr finds no directory where
+      # those sources exist and stops (#349).
       - name: configure
         run: |
           mkdir -p build
           cd build
           ../configure --with-blas-backend="$BACKEND" --enable-werror \
-            CFLAGS="-O0 -g --coverage" LDFLAGS="--coverage"
+            CFLAGS="-O0 -g --coverage -fprofile-exclude-files=frame/include/" LDFLAGS="--coverage"
 
       - name: make
         run: make -C build -j"$(nproc)"
@@ -1299,13 +1303,14 @@ jobs:
 
       # As the README has it: saved where Docker is, converted to a SIF file
       # where Apptainer is. Apptainer's own package, pinned by its checksum
-      # as the actions are by commit.
+      # as the actions are by commit: its -trixie+ build, whose libfuse3-4
+      # and libsubid5 are the ones Ubuntu 26.04 has (#349).
       - name: Apptainer
         if: matrix.backend == 'openblas'
         run: |
-          deb=apptainer_1.5.4_amd64.deb
-          curl -fsSLO "https://github.com/apptainer/apptainer/releases/download/v1.5.4/$deb"
-          echo "281cf9bd68f16b6f7c34a3a94d77668bc327b9c09db0412ce7890162734a97f7  $deb" | sha256sum -c
+          deb=apptainer_1.6.0-trixie+_amd64.deb
+          curl -fsSLO "https://github.com/apptainer/apptainer/releases/download/v1.6.0/$deb"
+          echo "42e6de719fab0f5a1babe1c57f76ca6bcb099383f423453a180a461583e97c12  $deb" | sha256sum -c
           sudo apt-get update
           sudo apt-get install -y "./$deb"
           docker save -o bmb.tar bmb
