@@ -307,6 +307,9 @@ whose value is in the routine's precision and would be wrong for half
 of them: give the peak to
 .BR bmb_report (1)
 instead.
+.B \-\-input
+is refused there and in a profile: a set of files belongs to one
+routine's operands; give it to that routine's benchmark.
 An option a routine has no use for is ignored with a warning in its
 log; one it refuses
 .RB ( \-\-trans

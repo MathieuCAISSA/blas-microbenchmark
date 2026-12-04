@@ -96,6 +96,7 @@ the routine's arguments, and the run's options
 .RB ( layout ,
 .BR cache ,
 .BR fill ,
+.BR inputs ,
 .BR iterations ,
 .BR min_time ,
 .BR label ,
@@ -107,6 +108,13 @@ or as
 .BR name ;
 the tool returns a row a point (threads, sizes, time, median, IQR,
 GFLOP/s, GB/s), whether it was verified, and the warnings.
+.B inputs
+gives operands read from files
+.RB ( \-\-input ):
+each operand's name, A, B, X or Y, a list of paths inside the results
+directory, a path a point; the sizes are then the files', and a path
+outside the directory is refused, as for
+.BR read_result .
 .TP
 .B run_suite
 .BR bmb_suite (1)
