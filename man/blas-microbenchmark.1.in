@@ -771,7 +771,9 @@ or the like) computes zeros instead, quickly, and
 catches it.
 .TP
 .B zero
-Every operand zero, the right\-hand sides too, so every result is zero.
+Every operand zero, the right\-hand sides too, so every result is zero;
+iamax's vector keeps the one element its check needs, larger than the
+others.
 The Reference BLAS skips the work a zero element would do, and so may
 other libraries.
 .PP
@@ -897,6 +899,10 @@ the bound is wider again: by a relative 2.3e\-6 in double precision
 and 0.019 in single, and a few smallest subnormals for each term.
 That still catches a library that flushes subnormal results to zero,
 which is off by the whole result.
+Not for sbgemm: the bfloat16 instructions of Arm (BFDOT, BFMMLA) and
+x86 (VDPBF16PS) flush subnormal inputs and results to zero whatever the
+library asks, so its check allows what each flush may lose, K times N
+smallest normal floats, and catches a result of normal size only.
 A wrong result is reported with the routine, the size, the thread count
 and the element that differs; nothing more is measured, and no
 .B \-o

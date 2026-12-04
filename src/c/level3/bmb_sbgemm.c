@@ -1,6 +1,7 @@
 #include <config.h>
 
 #include <cblas.h>
+#include <float.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,15 +66,26 @@ static float bmb_from_bf16(uint16_t h)
     return f;
 }
 
-/* count elements of the fill every routine uses (bmb_fill), offset by
- * shift, rounded to bfloat16. */
-static void bmb_fill_bf16(uint16_t *x, size_t count, size_t shift)
+/* A rows x cols operand of the fill every routine uses (bmb_fill), offset
+ * by shift, or of the file --input gives it (#336), as bmb_operand()
+ * stores either, rounded to bfloat16: through bmb_fill(), so that --fill
+ * reaches them (#352). 0, or -1 when out of memory. */
+static int bmb_fill_bf16(const char *name, uint16_t *x, size_t rows, size_t cols, size_t ld, int col,
+                         size_t shift)
 {
+    const size_t count = (col ? cols : rows) * ld;
+    float *f = malloc(count * sizeof(*f));
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        x[i] = bmb_to_bf16((float) ((i + shift) % 100) * 0.01f - 0.5f);
+    if (f == NULL) {
+        return -1;
     }
+    bmb_operand(name, f, rows, cols, ld, col, shift, 0);
+    for (i = 0; i < count; i++) {
+        x[i] = bmb_to_bf16(f[i]);
+    }
+    free(f);
+    return 0;
 }
 
 static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
@@ -126,8 +138,14 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    bmb_fill_bf16(ctx->a, ctx->sa, 0);
-    bmb_fill_bf16(ctx->b, ctx->sb, 7);
+    if (bmb_fill_bf16("A", ctx->a, ra, ca, lda, col, 0) != 0
+        || bmb_fill_bf16("B", ctx->b, rb, cb, ldb, col, 7) != 0) {
+        free(ctx->a);
+        free(ctx->b);
+        free(ctx->c);
+        free(ctx);
+        return NULL;
+    }
     for (i = 0; i < outc * ldc; i++) {
         ctx->c[i] = 0.0f;
     }
@@ -236,6 +254,16 @@ static int verify(void *vctx, char *msg, size_t size)
         want[i] = (double) ctx->alpha * y2[i];
         scale[i] = (double) ctx->alpha * y2abs[i];
     }
+    /* --fill subnormal: the products are subnormal floats, which the
+     * bfloat16 instructions of Arm and x86 flush to zero, each of them
+     * and each partial sum still subnormal (#352): each element of C may
+     * lose up to K times the smallest normal float, and C*r, whose r is
+     * at most 1, N times that. Which is more than such a C holds: under
+     * this fill, the check catches a result of normal size only, as the
+     * tests' corruption, which adds 1, and not a wrong subnormal one. */
+    if (bmb_bench_fill() == BMB_FILL_SUBNORMAL) {
+        bmb_verify_set_flush((double) n * (double) inner * (double) FLT_MIN);
+    }
     ok = bmb_verify_close("C*r, for a random vector r", y1, want, scale, m,
                           bmb_verify_tolerance_single(inner), msg, size);
     free(af);
@@ -243,11 +271,21 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, M x K, or K x M with --trans T, and B, K x N, or
+ * N x K, real files rounded to bfloat16. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_3, BMB_WHEN_TRANS_A, BMB_DIM_3, BMB_DIM_1, BMB_SHAPE_FULL},
+    {"B", BMB_DIM_3, BMB_DIM_2, BMB_WHEN_TRANS_B, BMB_DIM_2, BMB_DIM_3, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = "sbgemm";
+    BMB_OPERANDS(bench, operands);
+    bench.operand_bytes = BMB_BF16_BYTES;
     bench.dim1_label = "Matrix dim1 (M=K)";
     bench.dim2_label = "Matrix dim2 (N)";
     bench.dim3_label = "Matrix dim3 (K)";

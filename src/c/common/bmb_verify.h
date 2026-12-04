@@ -115,6 +115,14 @@ int bmb_verify_close(const char *what, const double *got, const double *want,
  * by the fill (bmb_prec.h) with its precision's values. */
 void bmb_verify_set_subnormal(double rel, double min_normal);
 
+/* From then on, bmb_verify_close() allows `absolute` more: what a routine
+ * whose instructions flush subnormal values to zero by definition may
+ * lose to it, not to a mistake. Only sbgemm (#352): the bfloat16
+ * instructions of Arm (BFDOT, BFMMLA) and x86 (VDPBF16PS) take subnormal
+ * inputs and give subnormal results as zero, whatever the floating-point
+ * environment says. 0, the default, allows nothing more. */
+void bmb_verify_set_flush(double absolute);
+
 /* A deterministic vector for the random projection: magnitudes in
  * [0.5, 1], signs mixed, so that no element of the result is weighted
  * down to nothing. */

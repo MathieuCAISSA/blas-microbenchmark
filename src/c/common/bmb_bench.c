@@ -1401,13 +1401,14 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
             }
             free(v);
         }
-        if (bench->operand_bytes == 4 && !bench->operands_complex) {
-            for (i = 0; i < n; i++) {
-                if (bmb_in_files[set * n + i].npy && bmb_in_files[set * n + i].bytes == 8) {
-                    snprintf(msg, sizeof(msg), "--input %s: %s's float64 values are rounded to the "
-                             "routine's single precision.", bmb_in_names[i], bmb_in_files[set * n + i].path);
-                    bmb_log_warning(msg);
-                }
+        for (i = 0; i < n; i++) {
+            const bmb_input_file_t *f = &bmb_in_files[set * n + i];
+
+            if (f->npy && f->bytes > bench->operand_bytes) {
+                snprintf(msg, sizeof(msg), "--input %s: %s's %s values are rounded to the routine's %s.",
+                         bmb_in_names[i], f->path, bmb_in_type(f),
+                         bench->operand_bytes == 2 ? "bfloat16" : "single precision");
+                bmb_log_warning(msg);
             }
         }
     }

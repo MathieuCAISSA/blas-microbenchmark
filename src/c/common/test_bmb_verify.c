@@ -359,6 +359,20 @@ static void test_close_subnormal(void)
     bmb_verify_set_subnormal(0.0, 0.0);
     check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
           "set back to 0, the tolerance is tol * scale again");
+    /* sbgemm's (#352): a result flushed to zero, allowed what the flush
+     * may lose, and nothing more. */
+    want[0] = scale[0] = tiny;
+    got[0] = 0.0;
+    bmb_verify_set_flush(DBL_MIN);
+    check(bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "with a flush allowance, a subnormal result flushed to zero passes");
+    got[0] = 2.0 * DBL_MIN;
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "with it, a result off by more than the allowance fails");
+    bmb_verify_set_flush(0.0);
+    got[0] = 0.0;
+    check(!bmb_verify_close("s", got, want, scale, 1, tol, msg, sizeof(msg)),
+          "set back to 0, the flushed result fails again");
 }
 
 static void test_tolerance(void)
