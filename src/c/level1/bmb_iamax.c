@@ -38,10 +38,12 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
     /* The fill repeats every 100 elements, its largest values tied; one
      * element larger than any other (a real part of 1, where the fill's
      * are at most 0.5), two thirds of the way in, is the answer whatever
-     * the library does with ties, and --verify knows it. */
+     * the library does with ties, and --verify knows it. Scaled as the
+     * fill under --fill subnormal, so that every element is subnormal
+     * (#352); under --fill zero, the one that is not zero. */
     bmb_fill(ctx->x, dim1, 0, 31);
     ctx->max = 2 * dim1 / 3;
-    ctx->x[BMB_PARTS * ctx->max] = BMB_R(1.0);
+    ctx->x[BMB_PARTS * ctx->max] = bmb_bench_fill() == BMB_FILL_SUBNORMAL ? bmb_subnormal_scale() : BMB_R(1.0);
 
     return ctx;
 }

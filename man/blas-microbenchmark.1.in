@@ -743,7 +743,9 @@ or the like) computes zeros instead, quickly, and
 catches it.
 .TP
 .B zero
-Every operand zero, the right\-hand sides too, so every result is zero.
+Every operand zero, the right\-hand sides too, so every result is zero;
+iamax's vector keeps the one element its check needs, larger than the
+others.
 The Reference BLAS skips the work a zero element would do, and so may
 other libraries.
 .PP

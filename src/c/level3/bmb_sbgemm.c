@@ -66,14 +66,22 @@ static float bmb_from_bf16(uint16_t h)
 }
 
 /* count elements of the fill every routine uses (bmb_fill), offset by
- * shift, rounded to bfloat16. */
-static void bmb_fill_bf16(uint16_t *x, size_t count, size_t shift)
+ * shift, rounded to bfloat16: through bmb_fill(), so that --fill reaches
+ * them (#352). 0, or -1 when out of memory. */
+static int bmb_fill_bf16(uint16_t *x, size_t count, size_t shift)
 {
+    float *f = malloc(count * sizeof(*f));
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        x[i] = bmb_to_bf16((float) ((i + shift) % 100) * 0.01f - 0.5f);
+    if (f == NULL) {
+        return -1;
     }
+    bmb_fill(f, count, shift, 0);
+    for (i = 0; i < count; i++) {
+        x[i] = bmb_to_bf16(f[i]);
+    }
+    free(f);
+    return 0;
 }
 
 static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
@@ -126,8 +134,13 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    bmb_fill_bf16(ctx->a, ctx->sa, 0);
-    bmb_fill_bf16(ctx->b, ctx->sb, 7);
+    if (bmb_fill_bf16(ctx->a, ctx->sa, 0) != 0 || bmb_fill_bf16(ctx->b, ctx->sb, 7) != 0) {
+        free(ctx->a);
+        free(ctx->b);
+        free(ctx->c);
+        free(ctx);
+        return NULL;
+    }
     for (i = 0; i < outc * ldc; i++) {
         ctx->c[i] = 0.0f;
     }
