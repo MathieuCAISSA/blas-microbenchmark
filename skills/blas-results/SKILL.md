@@ -27,7 +27,8 @@ Use `read_result` from `bmb_mcp` when you have it; otherwise read the JSON
 The library and its version (`backend`, `blas`), the kernels it chose,
 the CPU, its caches and frequency settings, the date, and the run:
 command, samples, threads, the CPUs it could use, the variables set, the
-routine's arguments (`trans`, `uplo`, ...), layout, cache state and
+routine's arguments (`trans`, `uplo`, ...), layout, cache state, the
+operands' fill (`run.fill`: `pattern`, `random`, `subnormal`, `zero`) and
 padding; the integers the library takes (`blas_int_bits`, 64 in an ILP64
 build); a GEMM's input and accumulation types where they are not its
 output's (`types`: sbgemm's bf16 into fp32); and `run.star` for a run of
@@ -42,7 +43,9 @@ Not comparable without saying so:
 - different machines, or the same machine under another frequency
   setting;
 - another layout (`row`/`col`), cache state (`hot`/`cold`), padding,
-  or other arguments (`trans NT` is another computation than `NN`);
+  fill (`subnormal` operands are much slower on many processors, and a
+  library may skip work on `zero` ones), or other arguments (`trans NT`
+  is another computation than `NN`);
 - different sizes or thread counts;
 - a `--star` run (independent instances, rates summed) against threads
   splitting one call, at the same count;
