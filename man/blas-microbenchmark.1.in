@@ -472,6 +472,34 @@ Every output records it, and
 keeps each fill a series of its own.
 Default: pattern.
 .TP
+.BI "\-\-input " name = file [, file ...]
+Read operand
+.I name
+from
+.IR file ,
+a Matrix Market file of the dense kind
+.RB ( .mtx )
+or a NumPy one
+.RB ( .npy ),
+in place of the fill.
+Repeated for each operand a file gives; the others keep
+.BR \-\-fill 's
+values.
+Several files, separated by commas, are several points: the
+.IR k th
+file of every
+.B \-\-input
+makes the
+.IR k th
+point, so each gives as many.
+The sizes are the files':
+.BR \-v ", " \-m ", " \-M ", " \-K
+and
+.B \-\-batch\-count
+cannot be given with it.
+See
+.BR "Operands from files" .
+.TP
 .BI "\-a, \-\-align " bytes
 Align every operand to
 .I bytes
@@ -751,6 +779,74 @@ The triangular matrices keep their values whatever the fill, so that
 the solves stay well conditioned, and so do the scalars.
 The operation counts, and so the rates, are the same for every fill: a
 library that skips work on zeros shows as faster.
+.SS Operands from files
+.B \-\-input
+gives an operand the values of a file, to check a library on one's own
+matrices with
+.BR \-\-verify .
+It does not change the speed of a dense routine: the same operations run
+in the same order whatever the values, subnormal ones apart (see
+.BR "\-\-fill subnormal" ).
+.PP
+The operands are named as the BLAS names them: A, B, x and y (as X and
+Y, in either case), each routine those it reads, which a mistake lists.
+Each is given as the routine is passed it: a vector of
+.I N
+elements as an
+.IR N "\(mu1 or 1\(mu" N
+matrix, or a NumPy array of one dimension; GEMM's A as
+.IR M "\(mu" K ,
+or
+.IR K "\(mu" M
+with
+.BR "\-\-trans T" ;
+symm's, hemm's, trmm's and trsm's A as
+.IR N "\(mu" N
+with
+.BR "\-\-side R" .
+The files make the sizes, and two that disagree on one are refused, as
+is a set from which one is missing.
+A symmetric, Hermitian or triangular routine reads its matrix's
+triangle that
+.B \-\-uplo
+gives, and a triangular solve solves with the file's matrix as it is,
+well conditioned or not.
+A band matrix (gbmv, tbsv) and a packed one (spmv, tpsv) are given
+whole,
+.IR N "\(mu" N :
+a band's
+.I K
+is how far from the diagonal its nonzero elements reach (in the
+triangle
+.B \-\-uplo
+gives, for tbsv), and the packed one keeps the triangle
+.B \-\-uplo
+gives.
+.PP
+A Matrix Market file is of the
+.B array
+format: real, integer or complex, general, symmetric, skew\-symmetric or
+Hermitian, the last three given by one triangle and expanded.
+A sparse one
+.RB ( coordinate )
+is refused.
+A NumPy file holds float32, float64, complex64 or complex128 values,
+little\-endian, in C or Fortran order.
+Real values are refused for a complex routine and complex ones for a
+real routine.
+Values are rounded to the routine's precision: a float64 file read by
+a single\-precision routine says so on standard error.
+A value that is not a finite number is refused.
+.PP
+Before the first point, every file is read through and checked against
+the routine, so that a mistake costs nothing; a set whose values would
+take more than half the machine's memory as doubles is refused before
+any is read.
+Every output records each set's files, as given, with their sizes,
+their type and their SHA\-256, and each point its set (see
+.BR OUTPUT );
+.BR bmb_report (1)
+keeps series of other files apart.
 .SH CHECKING RESULTS
 A benchmark times a call whatever it computes: a library that gets the
 result wrong \(em a broken build, a bug at one size or thread count \(em
@@ -1072,6 +1168,13 @@ the operands' fill
 alignment and, for the routines with a matrix, the padding
 of their leading dimensions
 .RB ( \-a ", " \-p );
+with
+.BR \-\-input ,
+a line for each set, its files with their sizes, their type
+.RB ( text
+for a Matrix Market file) and their SHA\-256, its number the
+.B set
+column's;
 the routine's arguments, those it takes
 .RB ( \-\-trans ", " \-\-uplo ", " \-\-side ", " \-\-diag ,
 and GEMM's
@@ -1188,6 +1291,16 @@ with
 .RB ( hot " or " cold ),
 .B fill
 .RB ( pattern ", " random ", " subnormal " or " zero ),
+.B inputs
+(with
+.BR \-\-input :
+an array of the sets, each an object of the operands, each an object of
+.BR file ,
+.BR sha256 ,
+.BR rows ,
+.B cols
+and
+.BR type ),
 .B star
 (under
 .BR \-\-star :
@@ -1225,7 +1338,9 @@ and, naming its dimensions,
 .BR dim1_label ,
 .B dim2_label
 and, for GEMM under
-.BR \-K ,
+.B \-K
+or
+.BR \-\-input ,
 .BR dim3_label .
 Then a
 .B results
@@ -1235,7 +1350,9 @@ array, one object per point:
 .BR dim2 ,
 .B dim3
 (GEMM under
-.BR \-K ),
+.B \-K
+or
+.BR \-\-input ),
 .BR time_s ,
 .BR gflops ,
 .BR gbytes_per_s ,
@@ -1252,11 +1369,15 @@ then
 .B q3_s
 and
 .BR samples ,
-and with
+with
 .BR "\-k cold" ,
 .BR copies ,
-the copies of the operands the point rotated over, which the table and
-the CSV give last too.
+the copies of the operands the point rotated over, and with
+.BR \-\-input ,
+.BR set ,
+the index of the point's set in
+.BR inputs ,
+which the table and the CSV give last too.
 A field that does not apply is left out.
 This is what
 .BR bmb_report (1)
@@ -1385,6 +1506,15 @@ checked, skip that:
 .RS
 .EX
 bmb_dgemm \-m 512:4096 \-t 1:8 \-C \-o dgemm.json
+.EE
+.RE
+.PP
+A library checked on your own matrices, two pairs of them, a point each
+(Matrix Market or NumPy files):
+.PP
+.RS
+.EX
+bmb_dgemm \-\-input A=a1.mtx,a2.npy \-\-input B=b1.mtx,b2.npy
 .EE
 .RE
 .PP

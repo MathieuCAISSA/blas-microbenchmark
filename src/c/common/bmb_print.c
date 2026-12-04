@@ -181,6 +181,20 @@ static void bmb_print_run(FILE *out, const bmb_result_set_t *rs, const bmb_machi
         fprintf(out, ", leading dimensions + %u", rs->ld_pad);
     }
     fputc('\n', out);
+    /* --input (#336): each set's files, the set column's numbers. */
+    for (i = 0; i < rs->input_sets; i++) {
+        size_t j;
+
+        fprintf(out, "# input set %zu:", i);
+        for (j = 0; j < rs->input_count; j++) {
+            const bmb_result_input_t *in = &rs->inputs[i * rs->input_count + j];
+
+            fprintf(out, "%s %s=", j == 0 ? "" : ",", in->name);
+            bmb_print_shell_word(out, in->path);
+            fprintf(out, " (%zu x %zu, %s, sha256 %s)", in->rows, in->cols, in->type, in->sha256);
+        }
+        fputc('\n', out);
+    }
     bmb_print_arguments(out, rs);
     fprintf(out, "# compiler: %s, CFLAGS %s\n", bmb_build_compiler(), bmb_build_cflags());
     for (i = 0; i < BMB_RUN_VARIABLES; i++) {
@@ -298,6 +312,9 @@ void bmb_print_txt_begin(FILE *out, const bmb_result_set_t *rs)
     if (rs->cache_cold) {
         fprintf(out, "%-8s", "copies");
     }
+    if (rs->input_sets != 0) {
+        fprintf(out, "%-6s", "set");
+    }
     fprintf(out, "\n");
 }
 
@@ -336,6 +353,9 @@ void bmb_print_txt_row(FILE *out, const bmb_result_set_t *rs,
     }
     if (rs->cache_cold) {
         fprintf(out, "%-8u", row->copies);
+    }
+    if (rs->input_sets != 0) {
+        fprintf(out, "%-6zu", row->set);
     }
     fprintf(out, "\n");
 
@@ -401,6 +421,9 @@ void bmb_print_csv(FILE *out, const bmb_result_set_t *rs)
     if (rs->cache_cold) {
         fprintf(out, ",copies");
     }
+    if (rs->input_sets != 0) {
+        fprintf(out, ",set");
+    }
     fprintf(out, "\n");
 
     for (i = 0; i < rs->count; i++) {
@@ -428,6 +451,9 @@ void bmb_print_csv(FILE *out, const bmb_result_set_t *rs)
                 row->samples);
         if (rs->cache_cold) {
             fprintf(out, ",%u", row->copies);
+        }
+        if (rs->input_sets != 0) {
+            fprintf(out, ",%zu", row->set);
         }
         fprintf(out, "\n");
     }
@@ -530,6 +556,26 @@ static void bmb_print_json_run(FILE *out, const bmb_result_set_t *rs, const bmb_
     }
     fprintf(out, "    \"cache\": \"%s\",\n", rs->cache_cold ? "cold" : "hot");
     fprintf(out, "    \"fill\": \"%s\",\n", rs->fill);
+    if (rs->input_sets != 0) {
+        size_t j;
+
+        /* --input (#336): a set an element, the results' set its index. */
+        fprintf(out, "    \"inputs\": [");
+        for (i = 0; i < rs->input_sets; i++) {
+            fprintf(out, "%s\n      {", i == 0 ? "" : ",");
+            for (j = 0; j < rs->input_count; j++) {
+                const bmb_result_input_t *in = &rs->inputs[i * rs->input_count + j];
+
+                fprintf(out, "%s\"%s\": {", j == 0 ? "" : ", ", in->name);
+                fprintf(out, "\"file\": ");
+                bmb_print_json_string(out, in->path);
+                fprintf(out, ", \"sha256\": \"%s\", \"rows\": %zu, \"cols\": %zu, \"type\": \"%s\"}",
+                        in->sha256, in->rows, in->cols, in->type);
+            }
+            fprintf(out, "}");
+        }
+        fprintf(out, "\n    ],\n");
+    }
     if (rs->star_cpus != NULL) {
         fprintf(out, "    \"star\": {");
         fprintf(out, "\"cpus\": \"%s\"},\n", rs->star_cpus);
@@ -658,6 +704,9 @@ void bmb_print_json(FILE *out, const bmb_result_set_t *rs)
                 row->batch, row->median_s, row->q1_s, row->q3_s, row->samples);
         if (rs->cache_cold) {
             fprintf(out, ",\n      \"copies\": %u", row->copies);
+        }
+        if (rs->input_sets != 0) {
+            fprintf(out, ",\n      \"set\": %zu", row->set);
         }
         fprintf(out, "\n    }%s\n", (i + 1 < rs->count) ? "," : "");
     }

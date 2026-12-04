@@ -707,6 +707,69 @@ int main(void)
         }
     }
 
+    /* ---- --input, operands from files (#336) ---- */
+    {
+        static const struct {
+            const char *a, *b, *c, *d;
+            bmb_options_status_t status;
+            size_t count, sets;
+            const char *what;
+        } cases[] = {
+            {"--input", "A=a.mtx", ARGS_END, NULL, BMB_OPTIONS_OK, 1, 1, "--input A=a.mtx"},
+            {"--input", "x=x1.npy,x2.npy", "--input", "Y=y1.mtx,y2.mtx", BMB_OPTIONS_OK, 2, 2,
+             "two operands of two files each"},
+            {"--input=AP=a.mtx", ARGS_END, NULL, NULL, BMB_OPTIONS_OK, 1, 1, "a name of two letters"},
+            {"--input", "A=a.mtx", "--input", "B=b1,b2", BMB_OPTIONS_ERROR, 0, 0,
+             "operands of different numbers of files are refused"},
+            {"--input", "A=a.mtx", "--input", "a=b.mtx", BMB_OPTIONS_ERROR, 0, 0,
+             "an operand given twice, in either case, is refused"},
+            {"--input", "a.mtx", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "a file without a name is refused"},
+            {"--input", "=a.mtx", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "an empty name is refused"},
+            {"--input", "LONGNAME=a.mtx", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "a name of 8 letters is refused"},
+            {"--input", "A-1=a.mtx", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "a name with a dash is refused"},
+            {"--input", "A=", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "no file is refused"},
+            {"--input", "A=a.mtx,,b.mtx", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, 0, "an empty file name is refused"},
+            {"--input", "A=a.mtx", "-m", "8", BMB_OPTIONS_ERROR, 0, 0, "-m with --input is refused"},
+            {"-v", "8", "--input", "X=x.mtx", BMB_OPTIONS_ERROR, 0, 0, "-v with --input is refused"},
+            {"--input", "A=a.mtx", "-K", "8", BMB_OPTIONS_ERROR, 0, 0, "-K with --input is refused"},
+            {"--input", "A=a.mtx", "--batch-count", "2", BMB_OPTIONS_ERROR, 0, 0,
+             "--batch-count 2 with --input is refused"},
+            {"--input", "A=a.mtx", "--batch-count", "1", BMB_OPTIONS_OK, 1, 1, "--batch-count 1 with it is not"},
+        };
+        size_t i;
+
+        for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+            bmb_options_t opts;
+            bmb_options_status_t st = parse_args(&opts, cases[i].a, cases[i].b, cases[i].c, cases[i].d, ARGS_END);
+
+            if (st != cases[i].status) {
+                fail(cases[i].what, "got the wrong status");
+            } else if (st == BMB_OPTIONS_OK && (opts.input_count != cases[i].count || opts.input_sets != cases[i].sets)) {
+                fail(cases[i].what, "gave the wrong operands or sets");
+            } else {
+                ok(cases[i].what);
+            }
+            bmb_options_free(&opts);
+        }
+    }
+    {
+        bmb_options_t opts;
+
+        if (parse_args(&opts, "--input", "x=one.mtx,two.npy", "--input", "Y=3.mtx,4.mtx", ARGS_END) != BMB_OPTIONS_OK
+            || strcmp(opts.inputs[0].name, "X") != 0 || strcmp(opts.inputs[0].files[1], "two.npy") != 0
+            || strcmp(opts.inputs[1].name, "Y") != 0 || strcmp(opts.inputs[1].files[0], "3.mtx") != 0) {
+            fail("--input x=one.mtx,two.npy --input Y=3.mtx,4.mtx", "not read as X's two files and Y's");
+        } else {
+            ok("--input: the names in upper case, each file of each in order");
+        }
+        bmb_options_free(&opts);
+        if (opts.input_count != 0) {
+            fail("bmb_options_free", "leaves the --input operands counted");
+        } else {
+            ok("bmb_options_free frees --input's operands");
+        }
+    }
+
     /* --cache after every other option leaves them as given (#190): its
      * hot branch once reset them to their defaults. */
     {
