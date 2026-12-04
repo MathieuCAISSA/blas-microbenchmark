@@ -15,6 +15,7 @@ libbmbcommon_a_SOURCES = \
 	bmb_bench.c bmb_bench.h \
 	bmb_star.c bmb_star.h \
 	bmb_verify.c bmb_verify.h \
+	bmb_input.c bmb_input.h \
 	bmb_prec.h
 
 # The option layer decides which sizes get measured and rejects the ones
@@ -65,6 +66,12 @@ test_bmb_fill_s_LDADD = libbmbcommon.a -lm
 test_bmb_fill_d_SOURCES = test_bmb_fill.c
 test_bmb_fill_d_CPPFLAGS = $(AM_CPPFLAGS) -DBMB_PREC_D
 test_bmb_fill_d_LDADD = libbmbcommon.a -lm
+
+# The reader of --input's files (#336): Matrix Market's dense format and
+# NumPy's, every refusal, and the SHA-256 each run records.
+check_PROGRAMS += test_bmb_input
+test_bmb_input_SOURCES = test_bmb_input.c
+test_bmb_input_LDADD = libbmbcommon.a -lm
 
 # The parser again, on inputs nobody wrote: a libFuzzer target that
 # ClusterFuzzLite runs (.clusterfuzzlite/), built here with a main of its
