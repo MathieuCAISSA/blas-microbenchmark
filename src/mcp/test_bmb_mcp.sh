@@ -53,7 +53,7 @@ over=$(( $(nproc) + 1 ))
     call 4 list_routines '{"level":[3],"precision":["d"]}'
     call 5 describe_machine '{}'
     call 6 run_benchmark "{\"routine\":\"ddot\",\"vector_size\":\"64:256\",$fast}"
-    call 7 run_benchmark "{\"routine\":\"dgemm\",\"dim1\":\"16,32\",\"trans\":\"NT\",\"name\":\"gemm-nt\",$fast}"
+    call 7 run_benchmark "{\"routine\":\"dgemm\",\"dim1\":\"16,32\",\"trans\":\"NT\",\"fill\":\"random\",\"name\":\"gemm-nt\",$fast}"
     call 8 read_result '{"path":"gemm-nt.json"}'
     call 9 read_result '{"path":"../../../etc/passwd"}'
     call 10 run_benchmark '{"routine":"ddot","name":"../x"}'
@@ -70,6 +70,7 @@ over=$(( $(nproc) + 1 ))
     echo '{"jsonrpc":"2.0","id":21,"method":"ping"}'
 } >"$T/requests"
 $R --results-dir "$T/results" <"$T/requests" >"$T/responses" 2>"$T/err" || fail "bmb_mcp failed: $(cat "$T/err")"
+grep -q '^    "fill": "random",$' "$T/results/gemm-nt.json" || fail "run_benchmark dgemm: not run with --fill random"
 
 # A run past the memory limit, one past the time cap, and a wrong result,
 # each from a server of its own. The limits are lowered rather than the
