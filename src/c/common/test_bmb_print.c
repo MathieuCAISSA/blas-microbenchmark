@@ -152,12 +152,12 @@ int main(void)
     /* --align and --ld-pad (#163): the padding only for a routine with a
      * matrix. */
     rs.align = 64;
-    check(printed(bmb_print_csv, &rs, "# operands: aligned to 64 bytes", 0)
+    check(printed(bmb_print_csv, &rs, "# operands: pattern fill, aligned to 64 bytes", 0)
           && printed(bmb_print_json, &rs, "\"align\": 64,", 1) && !printed(bmb_print_json, &rs, "ld_pad", 1),
           "operands: a vector routine's alignment, no padding");
     rs.layout = "row";
     rs.ld_pad = 8;
-    check(printed(bmb_print_csv, &rs, "# operands: aligned to 64 bytes, leading dimensions + 8", 0)
+    check(printed(bmb_print_csv, &rs, "# operands: pattern fill, aligned to 64 bytes, leading dimensions + 8", 0)
           && printed(bmb_print_json, &rs, "\"ld_pad\": 8,", 1),
           "operands: a matrix routine's alignment and padding");
     rs.layout = NULL;

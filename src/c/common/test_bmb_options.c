@@ -191,6 +191,8 @@ static void test_defaults(void)
         fail("defaults", "the layout is not row-major");
     } else if (opts.cache_cold != 0) {
         fail("defaults", "the cache is not hot");
+    } else if (opts.fill != BMB_FILL_PATTERN) {
+        fail("defaults", "the fill is not the pattern");
     } else if (opts.align != 64 || opts.ld_pad != 0 || opts.ld_pad_set) {
         fail("defaults", "operands are not aligned to 64 bytes, or leading dimensions are padded");
     } else if (opts.warmup_time != 0.2 || opts.min_time != 0.0 || opts.max_spread != 0.0 || opts.max_time != 10.0) {
@@ -661,6 +663,47 @@ int main(void)
             if (st == BMB_OPTIONS_OK) {
                 bmb_options_free(&opts);
             }
+        }
+    }
+
+    /* ---- --fill, the pattern by default (#335) ---- */
+    {
+        static const struct {
+            const char *a, *b, *c, *d;
+            bmb_options_status_t status;
+            int want;
+            const char *what;
+        } cases[] = {
+            {"--fill", "random", ARGS_END, NULL, BMB_OPTIONS_OK, BMB_FILL_RANDOM, "--fill random"},
+            {"--fill", "subnormal", ARGS_END, NULL, BMB_OPTIONS_OK, BMB_FILL_SUBNORMAL, "--fill subnormal"},
+            {"--fill", "zero", ARGS_END, NULL, BMB_OPTIONS_OK, BMB_FILL_ZERO, "--fill zero"},
+            {"--fill", "pattern", ARGS_END, NULL, BMB_OPTIONS_OK, BMB_FILL_PATTERN, "--fill pattern"},
+            {"--fill=zero", "--fill", "random", ARGS_END, BMB_OPTIONS_OK, BMB_FILL_RANDOM, "the last --fill given wins"},
+            {"--fill", "Random", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, "--fill Random is refused: lower case"},
+            {"--fill", "one", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, "--fill one is refused"},
+            {"--fill", "", ARGS_END, NULL, BMB_OPTIONS_ERROR, 0, "an empty --fill is refused"},
+        };
+        size_t i;
+
+        for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+            bmb_options_t opts;
+            bmb_options_status_t st = parse_args(&opts, cases[i].a, cases[i].b, cases[i].c, cases[i].d, ARGS_END);
+
+            if (st != cases[i].status) {
+                fail(cases[i].what, "got the wrong status");
+            } else if (st == BMB_OPTIONS_OK && opts.fill != cases[i].want) {
+                fail(cases[i].what, "gave the wrong fill");
+            } else {
+                ok(cases[i].what);
+            }
+            if (st == BMB_OPTIONS_OK) {
+                bmb_options_free(&opts);
+            }
+        }
+        if (strcmp(bmb_fill_name(BMB_FILL_PATTERN), "pattern") != 0 || strcmp(bmb_fill_name(BMB_FILL_ZERO), "zero") != 0) {
+            fail("bmb_fill_name", "does not name the fills as --fill takes them");
+        } else {
+            ok("bmb_fill_name names the fills as --fill takes them");
         }
     }
 

@@ -15,8 +15,11 @@
 #include <config.h>
 
 #include <cblas.h>
+#include <float.h>
 #include <stddef.h>
+#include <stdint.h>
 
+#include "bmb_bench.h"
 #include "bmb_verify.h"
 
 /* bmb_int: the integer the library's CBLAS takes for a dimension, an
@@ -196,24 +199,130 @@ static inline void bmb_set_scalar(bmb_real_t *s, bmb_real_t re, bmb_real_t im)
 #endif
 }
 
+/* --fill subnormal (#335): the pattern scaled by a power of two. A
+ * routine that multiplies two operands has each scaled by BMB_SUBNORMAL,
+ * so that their products, at most 0.25 BMB_SUBNORMAL^2, fall below the
+ * smallest normal number, BMB_REAL_MIN, by 2^16 in double (where the
+ * subnormal range is 2^52 deep) and by 2^4 in single (2^23 deep): sums
+ * of many stay subnormal, and a product keeps some of its bits. One that
+ * multiplies its operands by fixed values only (bmb_benchmark_t's
+ * fill_alone) has them scaled by BMB_SUBNORMAL^2: subnormal themselves.
+ * BMB_SUBNORMAL_SLACK is the slack --verify then allows, relative to the
+ * size of the terms (bmb_verify_set_subnormal): a subnormal result is
+ * rounded to a multiple of the smallest subnormal, at most half of it
+ * away, an error of up to 2^-1075 (2^-150 in single) in each operation,
+ * which the relative tolerances do not count. Against the smallest
+ * nonzero product, 0.01^2 BMB_SUBNORMAL^2, eight of those errors are a
+ * relative 2.3e-6 in double and 0.019 in single. */
+#if BMB_SINGLE
+#define BMB_SUBNORMAL 0x1p-64f
+#define BMB_REAL_MIN FLT_MIN
+#define BMB_SUBNORMAL_SLACK (0x1p-19 / 1e-4) /* 8 x 2^-150 / (1e-4 x 2^-128) */
+#else
+#define BMB_SUBNORMAL 0x1p-520
+#define BMB_REAL_MIN DBL_MIN
+#define BMB_SUBNORMAL_SLACK (0x1p-32 / 1e-4) /* 8 x 2^-1075 / (1e-4 x 2^-1040) */
+#endif
+
+/* --fill random (#335): element i of the operand of offset off, uniform
+ * in [-0.5, 0.5). From a fixed seed, so that every run, and every
+ * library, gets the same values; a hash of (i, off) (SplitMix64's
+ * finaliser), not of i + off as the pattern is, so that two operands are
+ * not shifted copies of each other. 24 bits, which a float holds exactly,
+ * so that the subtraction is exact and both precisions get the same
+ * values. */
+static inline bmb_real_t bmb_random(size_t i, size_t off)
+{
+    uint64_t z = UINT64_C(0x5EED0335) + (uint64_t) off * UINT64_C(0x9E3779B97F4A7C15)
+                 + (uint64_t) i * UINT64_C(0xD1B54A32D192ED03);
+
+    z = (z ^ (z >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);
+    z = (z ^ (z >> 27)) * UINT64_C(0x94D049BB133111EB);
+    z ^= z >> 31;
+    return (bmb_real_t) (z >> 40) * BMB_R(0x1p-24) - BMB_R(0.5);
+}
+
+/* What --fill subnormal scales an operand by, and tells --verify. */
+static inline bmb_real_t bmb_subnormal_scale(void)
+{
+    bmb_verify_set_subnormal(BMB_SUBNORMAL_SLACK, BMB_REAL_MIN);
+    return bmb_bench_fill_alone() ? BMB_SUBNORMAL * BMB_SUBNORMAL : BMB_SUBNORMAL;
+}
+
+/* After a fill of the pattern's values: --fill subnormal scales them,
+ * --fill zero replaces them. */
+static inline void bmb_fill_finish(bmb_real_t *x, size_t count, int fill)
+{
+    size_t i;
+
+    if (fill == BMB_FILL_SUBNORMAL) {
+        const bmb_real_t scale = bmb_subnormal_scale();
+
+        for (i = 0; i < BMB_PARTS * count; i++) {
+            x[i] *= scale;
+        }
+    } else if (fill == BMB_FILL_ZERO) {
+        for (i = 0; i < BMB_PARTS * count; i++) {
+            x[i] = BMB_R(0.0);
+        }
+    }
+}
+
 /* bmb_fill(x, count, re, im): count elements, the reals of each from i %
  * 100 shifted by re (the real part) and im (the imaginary part, ignored
  * for a real one), between -0.5 and 0.49: the fill most operands get, the
  * same whatever the library. The offsets keep the two parts of a complex
- * element apart; operands a routine gives the same offset are equal. */
+ * element apart; operands a routine gives the same offset are equal.
+ * --fill (#335) changes the values: random ones of the same range,
+ * subnormal ones, or zeros. */
 static inline void bmb_fill(bmb_real_t *x, size_t count, size_t re, size_t im)
 {
+    const int fill = bmb_bench_fill();
     size_t i;
 
 #if !BMB_COMPLEX
     (void) im;
 #endif
     for (i = 0; i < count; i++) {
-        x[BMB_PARTS * i] = (bmb_real_t) ((i + re) % 100) * BMB_R(0.01) - BMB_R(0.5);
+        if (fill == BMB_FILL_RANDOM) {
+            x[BMB_PARTS * i] = bmb_random(i, re);
 #if BMB_COMPLEX
-        x[2 * i + 1] = (bmb_real_t) ((i + im) % 100) * BMB_R(0.01) - BMB_R(0.5);
+            x[2 * i + 1] = bmb_random(i, im);
 #endif
+        } else {
+            x[BMB_PARTS * i] = (bmb_real_t) ((i + re) % 100) * BMB_R(0.01) - BMB_R(0.5);
+#if BMB_COMPLEX
+            x[2 * i + 1] = (bmb_real_t) ((i + im) % 100) * BMB_R(0.01) - BMB_R(0.5);
+#endif
+        }
     }
+    bmb_fill_finish(x, count, fill);
+}
+
+/* bmb_fill_rhs(x, count): the right-hand side of a solve, or scal's
+ * vector, whose real parts run from 1 to 1.99, away from zero, so that a
+ * solution stays of the size of its right-hand side and scal's vector
+ * does not drift to zero; the imaginary parts as bmb_fill()'s, offset 37.
+ * --fill random takes the real parts from 1 to 2 (#335). */
+static inline void bmb_fill_rhs(bmb_real_t *x, size_t count)
+{
+    const int fill = bmb_bench_fill();
+    size_t i;
+
+    for (i = 0; i < count; i++) {
+        if (fill == BMB_FILL_RANDOM) {
+            x[BMB_PARTS * i] = bmb_random(i, 0) + BMB_R(1.5);
+#if BMB_COMPLEX
+            x[2 * i + 1] = bmb_random(i, 37);
+#endif
+        } else {
+            x[BMB_PARTS * i] = (bmb_real_t) (i % 100) * BMB_R(0.01) + BMB_R(1.0);
+#if BMB_COMPLEX
+            x[2 * i + 1] = (bmb_real_t) ((i + 37) % 100) * BMB_R(0.01) - BMB_R(0.5);
+#endif
+        }
+    }
+    bmb_fill_finish(x, count, fill);
 }
 
 /* bmb_to_double(dst, src, count): count elements of the routine's

@@ -68,6 +68,7 @@ typedef struct {
     unsigned int iterations;
     unsigned int batch;
     int cache_cold;         /* --cache cold (#160) */
+    const char *fill;       /* --fill's name (#335) */
     unsigned int align;     /* --align, in bytes (#163) */
     unsigned int ld_pad;    /* --ld-pad, in elements (#163); written
                              * for the routines with a matrix only */

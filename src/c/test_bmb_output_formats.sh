@@ -180,7 +180,7 @@ grep -q '^# command: bmb_dgemm -x 0 -i 1 -m 8 -M 8 -o fmt.csv -f csv$' fmt.csv \
 grep -q '^# run: 0.2 s and 0 calls of warm-up, 1 sample, batch size chosen per point, hot cache$' fmt.csv \
     || fail "csv has no run line: $(grep '^# run' fmt.csv)"
 grep -q '^# compiler: [^,]*, CFLAGS ' fmt.csv || fail "csv has no compiler line"
-grep -q '^# operands: aligned to 64 bytes, leading dimensions + 0$' fmt.csv || fail "csv has no operands line"
+grep -q '^# operands: pattern fill, aligned to 64 bytes, leading dimensions + 0$' fmt.csv || fail "csv has no operands line"
 for field in '"run": {' '"command": \["bmb_dgemm", "-x", "0", "-i", "1", "-m", "8", "-M", "8", "-o", "fmt.json", "-f", "json"\],' \
              '"warmup": 0,' '"warmup_time": 0.2,' '"iterations": 1,' '"min_time": 0,' '"max_spread": 0,' \
              '"max_time": 10,' '"cache": "hot",' '"align": 64,' '"ld_pad": 0,' \
@@ -193,7 +193,7 @@ grep -q '^# environment: .*OMP_PROC_BIND=close' run.txt || fail "text has no OMP
 grep -q '"OMP_PROC_BIND": "close"' run.json || fail "json has no OMP_PROC_BIND"
 grep -q '^# affinity: CPUs 0-3,6$' run.txt || fail "text has no affinity: $(grep '^# affinity' run.txt)"
 grep -q '^    "cpus_allowed": "0-3,6",$' run.json || fail "json has no cpus_allowed"
-grep -q '^# operands: aligned to 4096 bytes, leading dimensions + 8$' run.txt || fail "text has no -a 4096 -p 8"
+grep -q '^# operands: pattern fill, aligned to 4096 bytes, leading dimensions + 8$' run.txt || fail "text has no -a 4096 -p 8"
 grep -q '^    "align": 4096,$' run.json && grep -q '^    "ld_pad": 8,$' run.json || fail "json has no -a 4096 -p 8"
 rm -f run.json run.txt stat.txt
 

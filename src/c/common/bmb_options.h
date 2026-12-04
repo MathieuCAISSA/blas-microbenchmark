@@ -27,6 +27,15 @@ typedef enum { BMB_BATCH_LOOP, BMB_BATCH_GROUP, BMB_BATCH_STRIDED } bmb_batch_mo
  * record it. */
 const char *bmb_batch_mode_name(int mode);
 
+/* --fill (#335): the values the operands hold. pattern, the default, is
+ * the fill every result had before the option; random, uniform values of
+ * the same range from a fixed seed; subnormal, values whose products are
+ * subnormal; zero, every operand zero (bmb_prec.h). */
+typedef enum { BMB_FILL_PATTERN, BMB_FILL_RANDOM, BMB_FILL_SUBNORMAL, BMB_FILL_ZERO } bmb_fill_t;
+
+/* A bmb_fill_t's name, as --fill takes it and the results record it. */
+const char *bmb_fill_name(int fill);
+
 typedef struct {
     size_t values[BMB_MAX_SWEEP_POINTS]; /* measured in this order */
     size_t count;
@@ -90,6 +99,7 @@ typedef struct {
     int batch_mode;           /* --batch-mode: a bmb_batch_mode_t */
     int cache_cold;           /* -k, --cache cold: each timed call finds its
                                * operands out of the caches (#160) */
+    int fill;                 /* --fill: a bmb_fill_t (#335) */
     unsigned int align;       /* -a, --align: the bytes every operand is
                                * aligned to (#163) */
     unsigned int ld_pad;      /* -p, --ld-pad: what is added to a matrix's

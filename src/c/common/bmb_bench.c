@@ -809,6 +809,25 @@ int bmb_bench_batch_mode(void)
     return bmb_batch_mode;
 }
 
+static int bmb_fill = BMB_FILL_PATTERN;
+static int bmb_fill_alone = 0;
+
+int bmb_bench_fill(void)
+{
+    return bmb_fill;
+}
+
+int bmb_bench_fill_alone(void)
+{
+    return bmb_fill_alone;
+}
+
+void bmb_bench_set_fill(int fill, int alone)
+{
+    bmb_fill = fill;
+    bmb_fill_alone = alone;
+}
+
 /* The smallest size of a sweep. */
 static size_t bmb_range_min(const bmb_range_t *range)
 {
@@ -1118,6 +1137,8 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
      * routine whose operand is restored before every call. */
     rs.batch = bench->reset_every_call ? 1 : opts.batch;
     rs.cache_cold = opts.cache_cold;
+    rs.fill = bmb_fill_name(opts.fill);
+    bmb_bench_set_fill(opts.fill, bench->fill_alone);
     rs.align = opts.align;
     rs.ld_pad = bench->packed ? 0 : opts.ld_pad;
     rs.packed = bench->packed;

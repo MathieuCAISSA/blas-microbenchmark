@@ -100,12 +100,7 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         }
     }
     /* Away from zero, so that the solution stays of the size of B. */
-    for (i = 0; i < outb * ldb; i++) {
-        ctx->b0[BMB_PARTS * i] = (bmb_real_t) (i % 100) * BMB_R(0.01) + BMB_R(1.0);
-#if BMB_COMPLEX
-        ctx->b0[2 * i + 1] = (bmb_real_t) ((i + 37) % 100) * BMB_R(0.01) - BMB_R(0.5);
-#endif
-    }
+    bmb_fill_rhs(ctx->b0, outb * ldb);
     memcpy(ctx->b, ctx->b0, outb * ldb * BMB_ELEM_BYTES);
 
     return ctx;
@@ -220,6 +215,7 @@ int main(int argc, char *argv[])
     bench.dim2_label = "Matrix dim2 (N)";
     bench.use_vector_range = 0;
     bench.level = 3;
+    bench.fill_alone = 1;
     bench.args = BMB_ARG_SIDE | BMB_ARG_UPLO | BMB_ARG_TRANS | BMB_ARG_DIAG;
     bench.trans_letters = BMB_TRANS_LETTERS;
     bench.setup = setup;
