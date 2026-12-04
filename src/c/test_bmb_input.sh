@@ -189,6 +189,12 @@ grep -q '"B": {"file": ".*/m45.mtx", "sha256": "[0-9a-f]\{64\}", "rows": 4, "col
     "$T/two.json" || fail "dgemm: B of set 1 not in the JSON's inputs"
 echo "ok   two sets, a point each, the sizes the files', recorded with their SHA-256"
 
+# idamax on a file's tie: the first of the largest, as BLAS defines it.
+printf '%%%%MatrixMarket matrix array real general\n4 1\n1\n-3\n3\n2\n' >"$T/tie.mtx"
+level1/double/bmb_idamax -x 0 -w 0 -i 1 --input "X=$T/tie.mtx" >/dev/null 2>"$T/err" \
+    || fail "idamax on 1, -3, 3, 2: $(cat "$T/err")"
+echo "ok   idamax: a file's first largest element"
+
 # A band matrix's K, from its nonzero elements: one diagonal either side.
 level2/double/bmb_dgbmv -x 0 -w 0 -i 1 --input "A=$T/band5.mtx" --input "X=$T/v5.mtx" >"$T/out" 2>"$T/err" \
     || fail "dgbmv: $(cat "$T/err")"
