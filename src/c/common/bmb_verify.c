@@ -179,6 +179,12 @@ double bmb_verify_tolerance_single(size_t terms)
 
 static double bmb_subnormal_rel = 0.0;
 static double bmb_subnormal_min = 0.0;
+static double bmb_flush = 0.0;
+
+void bmb_verify_set_flush(double absolute)
+{
+    bmb_flush = absolute;
+}
 
 void bmb_verify_set_subnormal(double rel, double min_normal)
 {
@@ -189,7 +195,7 @@ void bmb_verify_set_subnormal(double rel, double min_normal)
 /* What bmb_verify_close() allows an element whose terms have size scale. */
 static double bmb_verify_allowed(double tol, double scale)
 {
-    return tol * scale + bmb_subnormal_rel * scale + tol * bmb_subnormal_min;
+    return tol * scale + bmb_subnormal_rel * scale + tol * bmb_subnormal_min + bmb_flush;
 }
 
 int bmb_verify_close(const char *what, const double *got, const double *want,

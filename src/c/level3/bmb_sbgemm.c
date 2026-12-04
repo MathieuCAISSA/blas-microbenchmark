@@ -1,6 +1,7 @@
 #include <config.h>
 
 #include <cblas.h>
+#include <float.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -248,6 +249,16 @@ static int verify(void *vctx, char *msg, size_t size)
     for (i = 0; i < m; i++) {
         want[i] = (double) ctx->alpha * y2[i];
         scale[i] = (double) ctx->alpha * y2abs[i];
+    }
+    /* --fill subnormal: the products are subnormal floats, which the
+     * bfloat16 instructions of Arm and x86 flush to zero, each of them
+     * and each partial sum still subnormal (#352): each element of C may
+     * lose up to K times the smallest normal float, and C*r, whose r is
+     * at most 1, N times that. Which is more than such a C holds: under
+     * this fill, the check catches a result of normal size only, as the
+     * tests' corruption, which adds 1, and not a wrong subnormal one. */
+    if (bmb_bench_fill() == BMB_FILL_SUBNORMAL) {
+        bmb_verify_set_flush((double) n * (double) inner * (double) FLT_MIN);
     }
     ok = bmb_verify_close("C*r, for a random vector r", y1, want, scale, m,
                           bmb_verify_tolerance_single(inner), msg, size);
