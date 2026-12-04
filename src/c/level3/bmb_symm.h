@@ -91,8 +91,8 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    bmb_fill(ctx->a, na * lda, 0, 31);
-    bmb_fill(ctx->b, outb * ldb, 7, 53);
+    bmb_operand("A", ctx->a, na, na, lda, col, 0, 31);
+    bmb_operand("B", ctx->b, m, n, ldb, col, 7, 53);
     for (i = 0; i < BMB_PARTS * outb * ldb; i++) {
         ctx->c[i] = BMB_R(0.0);
     }
@@ -190,11 +190,19 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, M x M, or N x N with --side R, its triangle --uplo gives read, and B, M x N. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_1, BMB_WHEN_SIDE_R, BMB_DIM_2, BMB_DIM_2, BMB_SHAPE_FULL},
+    {"B", BMB_DIM_1, BMB_DIM_2, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(BMB_OP);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Matrix dim1 (M)";
     bench.dim2_label = "Matrix dim2 (N)";
     bench.use_vector_range = 0;

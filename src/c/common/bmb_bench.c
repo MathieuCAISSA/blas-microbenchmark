@@ -1140,7 +1140,8 @@ static const char *bmb_in_type(const bmb_input_file_t *f)
 }
 
 /* The names of the operands a file can give, "A, B or C", into buf; with
- * code nonzero, only those one of whose sizes it is. */
+ * code nonzero, only those one of whose sizes it is, with this run's
+ * --trans and --side. */
 static void bmb_in_names_of(const bmb_benchmark_t *bench, int code, char *buf, size_t size)
 {
     const bmb_operand_spec_t *s, *last = NULL;
@@ -1148,7 +1149,7 @@ static void bmb_in_names_of(const bmb_benchmark_t *bench, int code, char *buf, s
 
     buf[0] = '\0';
     for (s = bench->operands; s->name != NULL; s++) {
-        if (code == 0 || s->rows == code || s->cols == code || s->rows_t == code || s->cols_t == code
+        if (code == 0 || bmb_in_code(s, 1) == code || bmb_in_code(s, 0) == code
             || (code == BMB_DIM_2 && s->shape != BMB_SHAPE_FULL)) {
             if (last != NULL) {
                 used += (size_t) snprintf(buf + used, size - used, "%s%s", used != 0 ? ", " : "",
@@ -1330,6 +1331,12 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
                 snprintf(msg, sizeof(msg), "--input %s: %s is %zu x %zu, and %s's %s is a vector.",
                          bmb_in_names[i], f->path, f->rows, f->cols, bench->routine_name,
                          bmb_in_names[i]);
+                bmb_log_error(msg);
+                return -1;
+            }
+            if (r == c && rows != cols) {
+                snprintf(msg, sizeof(msg), "--input %s: %s is %zu x %zu, and %s's %s is square.",
+                         bmb_in_names[i], f->path, f->rows, f->cols, bench->routine_name, bmb_in_names[i]);
                 bmb_log_error(msg);
                 return -1;
             }
