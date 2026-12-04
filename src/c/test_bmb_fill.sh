@@ -11,7 +11,7 @@ set -e
 # bmb_missing: an extension this build's library does not have (#171).
 . "${srcdir:-.}/test_helper.sh"
 
-T=fill-test.d
+T=filltest.d
 
 fail() {
     echo "FAIL: $*"
