@@ -227,23 +227,19 @@ static void test_mtx(void)
         text[sizeof(text) - 2] = '\n';
         write_text("in-wide.mtx", text);
         refused("in-wide.mtx", "is not a Matrix Market file", "a line longer than 1023 bytes refused");
-        memset(text, '1', 200);
-        text[200] = '\0';
-        write_text("in-num.mtx", "%%MatrixMarket matrix array real general\n1 1\n");
-        {
-            FILE *out = fopen("in-num.mtx", "ab");
-
-            check(out != NULL && fputs(text, out) >= 0 && fclose(out) == 0, "a value of 200 digits written");
-        }
+        /* The header, then a value of 200 digits. */
+        strcpy(text, "%%MatrixMarket matrix array real general\n1 1\n");
+        memset(text + strlen(text), '1', 200);
+        text[sizeof("%%MatrixMarket matrix array real general\n1 1\n") - 1 + 200] = '\0';
+        write_text("in-num.mtx", text);
         refused("in-num.mtx", "not a finite number: (too long)", "a value longer than 127 characters refused");
     }
     write_text("in-crlf.mtx", "%%MatrixMarket matrix array real general\r\n% Windows\r\n1 2\r\n3\r\n4\r\n");
     {
-        bmb_input_file_t f;
-        char msg[512] = "";
-        double *v = load("in-crlf.mtx", &f, msg, sizeof(msg));
         const double want[2] = {3, 4};
 
+        msg[0] = '\0';
+        v = load("in-crlf.mtx", &f, msg, sizeof(msg));
         check(v != NULL && f.rows == 1 && f.cols == 2 && same(v, want, 2), ".mtx with CRLF line ends: read");
         free(v);
     }
