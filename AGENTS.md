@@ -241,7 +241,8 @@ src/c/           # the tests across every benchmark (test_bmb_*.sh), the
 src/c/common/    # bmb_options (CLI parsing), bmb_bench (sweep/timing driver),
                  # bmb_result + bmb_print (txt/csv/json), bmb_threads
                  # (thread-count resolution), bmb_star (--star's instances),
-                 # bmb_build (what this build is),
+                 # bmb_build (what this build is), bmb_input (--input's
+                 # .mtx and .npy reader, and SHA-256),
                  # bmb_machine (what it runs on), bmb_verify (--verify's
                  # references), bmb_prec.h (what a family's precision
                  # changes), bmb_log, bmb_timer; fixtures/machine/, the

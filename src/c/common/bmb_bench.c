@@ -1378,7 +1378,7 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
             /* A file's size is at most INT_MAX: only --ld-pad takes it past. */
             if (dims[code] + opts->ld_pad > (size_t) INT_MAX) {
                 snprintf(msg, sizeof(msg),
-                         "--input, set %zu: %s %zu, with --ld-pad %u, is past what the BLAS's int holds.", set,
+                         "--input, set %zu: %s %zu, with --ld-pad %u, is past 2147483647, the most --input takes.", set,
                          bmb_in_label(bench, code), dims[code], opts->ld_pad);
                 bmb_log_error(msg);
                 return -1;

@@ -17,21 +17,30 @@ releases with the same major version can be compared and read by the same
   many processors compute far more slowly (dgemm at 500 went from 29.7
   GFLOP/s to 0.21 on OpenBLAS); `zero`, on which a library may skip work.
   `--verify` checks every fill, with the slack subnormal rounding needs,
-  and still catches a library that flushes subnormals to zero. Every
-  output records the fill, `bmb_report` keeps each a series of its own,
-  and `bmb_mcp`'s `run_benchmark` and `run_suite` take it.
+  and still catches a library that flushes subnormals to zero, sbgemm
+  apart: its bfloat16 units may flush them, and under `subnormal` its
+  check allows that, catching only a result of normal size (#352).
+  sbgemm, whose operands were always the pattern, takes the fill too.
+  Every output records the fill (JSON `run.fill`), `bmb_report` keeps
+  each a series of its own, and `bmb_mcp`'s `run_benchmark` and
+  `run_suite` take it.
 - `--input NAME=FILE[,FILE...]` reads an operand from a file (#336), to
   check a library on one's own matrices with `--verify`: Matrix Market's
   dense format (`.mtx`, `array`: real, integer or complex; general,
   symmetric, skew-symmetric or Hermitian) or NumPy's (`.npy`: float32,
-  float64, complex64, complex128, C or Fortran order). Every routine
+  float64, complex64, complex128, little-endian, C or Fortran order).
+  Every routine
   takes the operands it reads (A, B, x, y) as it is passed them, a
   transposed A stored K x M; a band or packed matrix is given whole, a
   band's K read from it. The sizes are the files', checked against each
   other and the routine before anything runs, with every value; several
-  files, separated by commas, are several points, one a set. Every
-  output records each file with its sizes, type and SHA-256, and each
-  point its set; `bmb_report` keeps the series of other files apart;
+  files, separated by commas, are several points, one a set, 256 at
+  most. Refused with it: `-v`, `-m`, `-M`, `-K`, a `--batch-count` above
+  1, and a set that would take more than half the memory. Every output
+  records each file with its sizes, type and SHA-256 (the text and CSV
+  outputs' `# input set` lines, JSON's `run.inputs`), and each point its
+  set (a `set` column in the text and CSV outputs, `set` in JSON's
+  results); `bmb_report` keeps the series of other files apart;
   `bmb_mcp`'s `run_benchmark` takes `inputs` from inside its results
   directory, and `bmb_suite` refuses the option, which belongs to one
   routine.

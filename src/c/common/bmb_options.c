@@ -603,14 +603,14 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
     in = &opts->inputs[opts->input_count];
     if (eq == NULL || eq == arg || (size_t) (eq - arg) > BMB_MAX_INPUT_NAME) {
         bmb_log_error("Invalid value for --input (expected NAME=FILE[,FILE...], the operand's name, "
-                      "A, B, C, X or Y, then its files).");
+                      "A, B, X or Y, then its files).");
         return -1;
     }
     n = (size_t) (eq - arg);
     for (i = 0; i < n; i++) {
         if (!isalnum((unsigned char) arg[i])) {
             bmb_log_error("Invalid value for --input: an operand's name is letters and digits (A, B, "
-                          "C, X or Y).");
+                          "X or Y).");
             return -1;
         }
         in->name[i] = (char) toupper((unsigned char) arg[i]);
@@ -1053,7 +1053,7 @@ void bmb_options_print_help(const char *prog_name)
         "                                 random: uniform, from a fixed seed; subnormal:\n"
         "                                 products in the subnormal range; zero: every operand\n"
         "                                 zero (default: pattern)\n"
-        "      --input <name>=<files>    read operand name (A, B, C, X or Y) from files, .mtx\n"
+        "      --input <name>=<files>    read operand name (A, B, X or Y) from files, .mtx\n"
         "                                 (Matrix Market, array) or .npy (NumPy), separated by\n"
         "                                 commas, one a point; the sizes are the files'\n"
         "  -a, --align <bytes>           align every operand to bytes, a power of two (default: %u)\n"

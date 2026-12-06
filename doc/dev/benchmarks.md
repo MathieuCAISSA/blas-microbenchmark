@@ -15,7 +15,13 @@ follows the same shape (see
 
 1. A `bmb_ctx_t` struct holding the routine's operands (`malloc`'d in
    `setup()`, freed in `teardown()`).
-2. `setup(dim1, dim2, thread_count) -> void *`: allocate and fill inputs.
+2. `setup(dim1, dim2, thread_count) -> void *`: allocate and fill inputs,
+   through `bmb_fill`, or `bmb_operand*` for an operand a file can give,
+   declared in the routine's table (`BMB_OPERANDS`), set `fill_alone` if
+   its operands meet fixed values only, and give its family's operands to
+   `test_bmb_input.sh`'s `inputs()`: see the notes on `--fill` and on
+   operands from files under [Known measurement
+   limitations](#known-measurement-limitations).
    `dim2` is `0` when the benchmark's `dim2_label` is `NULL`.
 3. `call(void *ctx)`: exactly one call to the `cblas_*` routine and nothing
    else — this is what the timer wraps.

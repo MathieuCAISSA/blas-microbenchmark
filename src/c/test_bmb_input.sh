@@ -261,10 +261,10 @@ refused "no file gives dgemm's Matrix dim1 (M): give A" level3/double/bmb_dgemm 
 refused "A's file makes Matrix dim3 (K) 5, and B's 4" level3/double/bmb_dgemm --input "A=$T/m35.mtx" \
     --input "B=$T/m45.mtx"
 refused "no file gives dgbmv's Matrix dim2 (K): give A" level2/double/bmb_dgbmv --input "X=$T/v5.mtx"
-# M at INT_MAX, padded by one: past the BLAS's int, said so before the
-# memory it would take.
+# M at INT_MAX, padded by one: past the most --input takes, said so
+# before the memory it would take.
 printf '%%%%MatrixMarket matrix array real general\n2147483647 1\n' >"$T/tall.mtx"
-refused "2147483647, with --ld-pad 1, is past what the BLAS's int holds" level2/double/bmb_dgemv --ld-pad 1 \
+refused "2147483647, with --ld-pad 1, is past 2147483647, the most --input takes" level2/double/bmb_dgemv --ld-pad 1 \
     --input "A=$T/tall.mtx"
 echo "ok   every refusal before anything is measured"
 
