@@ -589,11 +589,18 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
 {
     char errbuf[256];
     const char *eq = strchr(arg, '=');
-    bmb_input_spec_t *in = &opts->inputs[opts->input_count];
+    bmb_input_spec_t *in;
     size_t n, i, count = 1;
     const char *q;
     char *p;
 
+    /* Before the name is written into the next slot: past the last, it
+     * would be written over input_count (a fuzzer's ninth --input). */
+    if (opts->input_count == BMB_MAX_INPUTS) {
+        bmb_log_error("Too many --input: no routine has that many operands.");
+        return -1;
+    }
+    in = &opts->inputs[opts->input_count];
     if (eq == NULL || eq == arg || (size_t) (eq - arg) > BMB_MAX_INPUT_NAME) {
         bmb_log_error("Invalid value for --input (expected NAME=FILE[,FILE...], the operand's name, "
                       "A, B, C, X or Y, then its files).");
@@ -616,10 +623,6 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
             bmb_log_error(errbuf);
             return -1;
         }
-    }
-    if (opts->input_count == BMB_MAX_INPUTS) {
-        bmb_log_error("Too many --input: no routine has that many operands.");
-        return -1;
     }
     for (q = eq + 1; *q != '\0'; q++) {
         count += *q == ',';

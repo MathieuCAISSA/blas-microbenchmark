@@ -770,6 +770,23 @@ int main(void)
         }
     }
 
+    /* A ninth --input is refused before its name is stored: the next slot
+     * past the last is input_count, which the name overwrote (#336, found
+     * by fuzz_bmb_options). */
+    {
+        bmb_options_t opts;
+
+        if (parse_args(&opts, "--input", "A=a", "--input", "B=b", "--input", "C=c", "--input", "D=d", "--input",
+                       "E=e", "--input", "F=f", "--input", "G=g", "--input", "H=h", "--input", "ZZZZZZZ=z",
+                       ARGS_END) != BMB_OPTIONS_ERROR
+            || opts.input_count != BMB_MAX_INPUTS || strcmp(opts.inputs[BMB_MAX_INPUTS - 1].name, "H") != 0) {
+            fail("nine --input", "not refused with the eight before kept");
+        } else {
+            ok("a ninth --input refused, the eight before it kept");
+        }
+        bmb_options_free(&opts);
+    }
+
     /* --cache after every other option leaves them as given (#190): its
      * hot branch once reset them to their defaults. */
     {
