@@ -246,7 +246,9 @@ static size_t bmb_dim3;
  * the others (see bmb_in_check()). */
 static size_t bmb_in_set;
 static size_t bmb_in_count, bmb_in_sets;
-static const char *bmb_in_names[BMB_MAX_INPUTS];
+/* Copies, not pointers into main's options: CodeQL's
+ * cpp/stack-address-escape. */
+static char bmb_in_names[BMB_MAX_INPUTS][BMB_MAX_INPUT_NAME + 1];
 static const double *bmb_in_values[BMB_MAX_INPUTS];
 static bmb_input_file_t *bmb_in_files;     /* set after set */
 static bmb_result_input_t *bmb_in_record;  /* the same, for the results */
@@ -1080,7 +1082,7 @@ void bmb_bench_set_input(const char *name, const double *values)
         }
     }
     if (bmb_in_count < BMB_MAX_INPUTS) {
-        bmb_in_names[bmb_in_count] = name;
+        snprintf(bmb_in_names[bmb_in_count], sizeof(bmb_in_names[0]), "%s", name);
         bmb_in_values[bmb_in_count++] = values;
     }
 }
@@ -1279,7 +1281,7 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
     bmb_in_count = n;
     bmb_in_sets = sets;
     for (i = 0; i < n; i++) {
-        bmb_in_names[i] = opts->inputs[i].name;
+        snprintf(bmb_in_names[i], sizeof(bmb_in_names[0]), "%s", opts->inputs[i].name);
         bmb_in_values[i] = NULL;
         if (bmb_in_spec(bench, opts->inputs[i].name) == NULL) {
             bmb_in_names_of(bench, 0, names, sizeof(names));

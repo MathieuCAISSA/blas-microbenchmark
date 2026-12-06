@@ -10,10 +10,15 @@
  * number, a NumPy type or byte order not read, three dimensions, as
  * many bytes of values as the shape says and no other count. Each file
  * written here, in the current directory, and removed. */
+
+#define _POSIX_C_SOURCE 200809L
+
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "bmb_input.h"
 
@@ -43,8 +48,14 @@ static const char *sha(const char *data, size_t n, size_t repeat)
 
 static void write_file(const char *path, const void *data, size_t n)
 {
-    FILE *out = fopen(path, "wb");
+    /* Only its owner writes it, whatever the umask (CodeQL's
+     * cpp/world-writable-file-creation, as test_bmb_machine.c). */
+    const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    FILE *out = fd < 0 ? NULL : fdopen(fd, "wb");
 
+    if (fd >= 0 && out == NULL) {
+        close(fd);
+    }
     if (out == NULL || fwrite(data, 1, n, out) != n || fclose(out) != 0) {
         printf("FAIL cannot write %s\n", path);
         exit(1);

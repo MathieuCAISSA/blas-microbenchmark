@@ -167,12 +167,16 @@ static int bmb_header_size(const char **p, size_t *value)
     return 0;
 }
 
-static const char *bmb_skip_spaces(const char *p)
+/* The spaces and tabs at p, counted: a count, not a pointer, which
+ * CodeQL's cpp/inconsistent-null-check took for one that may be NULL. */
+static size_t bmb_spaces(const char *p)
 {
-    while (*p == ' ' || *p == '\t') {
-        p++;
+    size_t n = 0;
+
+    while (p[n] == ' ' || p[n] == '\t') {
+        n++;
     }
-    return p;
+    return n;
 }
 
 /* The value of key in NumPy's header, a Python dict literal: where it
@@ -184,13 +188,22 @@ static const char *bmb_npy_value(const char *header, const char *key)
     if (p == NULL) {
         return NULL;
     }
-    p = bmb_skip_spaces(p + strlen(key));
+    p += strlen(key);
+    p += bmb_spaces(p);
     if (*p != ':') {
         return NULL;
     }
-    return bmb_skip_spaces(p + 1);
+    p++;
+    return p + bmb_spaces(p);
 }
 
+/* A NumPy file's header, read into f: its values' type, their order and
+ * its shape, and where the values start; 0, or -1 with a message. The
+ * format (numpy.lib.format): the magic string, a version, the header's
+ * length, then the header, a Python dict literal, padded with spaces;
+ * the values follow it, as many as the shape says and nothing more. Only
+ * what NumPy writes for a float or complex array is read: a dict
+ * evaluated as Python would be is not. */
 static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
 {
     unsigned char lead[12];
@@ -203,6 +216,9 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
         snprintf(msg, size, "%s is not a NumPy file (.npy): it does not start as one", f->path);
         return -1;
     }
+    /* Version 1 gives the header's length in 2 bytes, 2 and 3 in 4;
+     * version 3 differs from 2 only in the header's encoding, UTF-8, and
+     * the keys read are ASCII. */
     if (lead[6] == 1) {
         len = (size_t) lead[8] | (size_t) lead[9] << 8;
         lead_len = 10;
@@ -224,6 +240,8 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
     header[len] = '\0';
     f->offset = (long) (lead_len + len);
 
+    /* The type: '<' little-endian, which every machine this runs on is;
+     * big-endian or another type is refused, not converted. */
     p = bmb_npy_value(header, "'descr'");
     if (p != NULL && strncmp(p, "'<f8'", 5) == 0) {
         f->bytes = 8;
@@ -238,6 +256,7 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
                  "little-endian, which are read", f->path);
         return -1;
     }
+    /* True: column by column, as Matrix Market gives them too. */
     p = bmb_npy_value(header, "'fortran_order'");
     if (p != NULL && strncmp(p, "True", 4) == 0) {
         f->fortran = 1;
@@ -245,28 +264,30 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
         snprintf(msg, size, "%s: its NumPy header has no fortran_order", f->path);
         return -1;
     }
+    /* A tuple: (n,) a vector, (m, n) a matrix; Python allows a trailing
+     * comma after either. */
     p = bmb_npy_value(header, "'shape'");
     if (p == NULL || *p != '(') {
         snprintf(msg, size, "%s: its NumPy header has no shape", f->path);
         return -1;
     }
-    p = bmb_skip_spaces(p + 1);
+    p += 1 + bmb_spaces(p + 1);
     if (bmb_header_size(&p, &f->rows) != 0) {
         snprintf(msg, size, "%s: a shape of one or two sizes from 1 to %u is read", f->path, BMB_INPUT_MAX_DIM);
         return -1;
     }
-    p = bmb_skip_spaces(p);
+    p += bmb_spaces(p);
     if (*p == ',') {
-        p = bmb_skip_spaces(p + 1);
+        p += 1 + bmb_spaces(p + 1);
     }
     if (*p == ')') {
         f->cols = 1;
         f->vector = 1;
     } else {
         if (bmb_header_size(&p, &f->cols) == 0) {
-            p = bmb_skip_spaces(p);
+            p += bmb_spaces(p);
             if (*p == ',') {
-                p = bmb_skip_spaces(p + 1);
+                p += 1 + bmb_spaces(p + 1);
             }
         }
         if (f->cols == 0 || *p != ')') {
@@ -374,10 +395,10 @@ static int bmb_probe_mtx(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
             snprintf(msg, size, "%s: no line giving the sizes", f->path);
             return -1;
         }
-        p = bmb_skip_spaces(line);
+        p = line + bmb_spaces(line);
     } while (*p == '%' || *p == '\0');
     if (bmb_header_size(&p, &f->rows) != 0 || (*p != ' ' && *p != '\t')
-        || (p = bmb_skip_spaces(p), bmb_header_size(&p, &f->cols)) != 0 || *bmb_skip_spaces(p) != '\0') {
+        || (p += bmb_spaces(p), bmb_header_size(&p, &f->cols)) != 0 || p[bmb_spaces(p)] != '\0') {
         snprintf(msg, size, "%s: its sizes are not two numbers from 1 to %u, rows then columns", f->path,
                  BMB_INPUT_MAX_DIM);
         return -1;
