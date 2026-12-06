@@ -163,6 +163,14 @@ grep -q "x.npy's float64 values are rounded to the routine's single precision" "
     || fail "sdot: float64 values rounded without a word: $(cat "$T/err")"
 echo "ok   ddot of a float64 and a float32 .npy: 32; float64 into sdot said to be rounded"
 
+# complex64, three zeros: its type in the input line.
+npy c.npy '<c8' '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
+level1/complex/bmb_cdotu -x 0 -w 0 -i 1 --input "X=$T/c.npy" --input "Y=$T/c.npy" >"$T/out" 2>"$T/err" \
+    || fail "cdotu of a complex64 .npy: $(cat "$T/err")"
+grep -q "^# input set 0: X=.*c.npy (3 x 1, complex64, sha256 [0-9a-f]\{64\})" "$T/out" \
+    || fail "cdotu: the complex64 file not described as such: $(grep '^# input' "$T/out")"
+echo "ok   a complex64 .npy into cdotu, said to be complex64"
+
 # Two sets, a point each, their sizes the files'; recorded in the three
 # outputs, each point with its set, each file with its SHA-256.
 level3/double/bmb_dgemm -x 0 -w 0 -i 1 --input "A=$T/m35.mtx,$T/m34.mtx" --input "B=$T/m54.mtx,$T/none.mtx" \
@@ -229,6 +237,11 @@ refused "not a finite number: nan" $D --input "X=$T/nan.mtx"
 # not one of them read.
 printf '%%%%MatrixMarket matrix array real general\n2000000000 2000000000\n' >"$T/huge.mtx"
 refused "more than half this machine's memory" level2/double/bmb_dgemv --input "A=$T/huge.mtx"
+# M at INT_MAX, padded by one: past the BLAS's int, said so before the
+# memory it would take.
+printf '%%%%MatrixMarket matrix array real general\n2147483647 1\n' >"$T/tall.mtx"
+refused "2147483647, with --ld-pad, is past what the BLAS's int holds" level2/double/bmb_dgemv --ld-pad 1 \
+    --input "A=$T/tall.mtx"
 echo "ok   every refusal before anything is measured"
 
 rm -rf "$T"

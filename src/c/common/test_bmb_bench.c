@@ -339,6 +339,16 @@ int main(void)
           "a benchmark without a check is refused under --verify, before any call");
     check(bmb_benchmark_main(8, unchecked, &bench) == EXIT_SUCCESS && calls > 0,
           "with -C it runs");
+    /* --input (#336) to a benchmark with no table of operands: refused
+     * before any call, its file never looked at. */
+    {
+        static char input[] = "--input", file[] = "X=none.mtx";
+        char *from_file[] = {prog, x, zero, i, one, c, input, file, NULL};
+
+        calls = 0;
+        check(bmb_benchmark_main(8, from_file, &bench) == EXIT_FAILURE && calls == 0,
+              "--input to a benchmark without operands is refused, before any call");
+    }
 
     /* --cache cold, on the fixture's caches. The stubs' copies are freed
      * by their teardown, so what they record is read before the next

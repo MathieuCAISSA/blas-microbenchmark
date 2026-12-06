@@ -1156,8 +1156,8 @@ static void bmb_in_names_of(const bmb_benchmark_t *bench, int code, char *buf, s
             if (last != NULL) {
                 used += (size_t) snprintf(buf + used, size - used, "%s%s", used != 0 ? ", " : "",
                                           last->name);
-                if (used >= size) {
-                    return;
+                if (used >= size) { /* GCOVR_EXCL_BR_LINE: a table of a few names of a letter or two fills under 128 bytes */
+                    return;         /* GCOVR_EXCL_LINE: a table of a few names of a letter or two fills under 128 bytes */
                 }
             }
             last = s;
@@ -1363,14 +1363,6 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
             bmb_in_record[set * n + i].cols = f->cols;
             bmb_in_record[set * n + i].type = bmb_in_type(f);
         }
-        if (total == ULLONG_MAX || (memory != 0 && total > memory / 2)) {
-            snprintf(msg, sizeof(msg),
-                     "--input, set %zu: its files' values take %.3g GB as doubles, more than half "
-                     "this machine's memory (%.3g GB), which the routine's operands need as well.",
-                     set, (double) total / 1e9, (double) memory / 1e9);
-            bmb_log_error(msg);
-            return -1;
-        }
         for (code = BMB_DIM_1; code <= BMB_DIM_3; code++) {
             const int need = code == BMB_DIM_1 || (code == BMB_DIM_2 && bench->dim2_label != NULL && !band)
                              || (code == BMB_DIM_3 && bench->dim3_label != NULL);
@@ -1388,6 +1380,16 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
                 bmb_log_error(msg);
                 return -1;
             }
+        }
+        /* After the sizes: one past the BLAS's int is refused as such, not
+         * as memory a machine may well have. */
+        if (total == ULLONG_MAX || (memory != 0 && total > memory / 2)) {
+            snprintf(msg, sizeof(msg),
+                     "--input, set %zu: its files' values take %.3g GB as doubles, more than half "
+                     "this machine's memory (%.3g GB), which the routine's operands need as well.",
+                     set, (double) total / 1e9, (double) memory / 1e9);
+            bmb_log_error(msg);
+            return -1;
         }
         /* The values, read once now: a band matrix's K, and every file
          * known to be readable before the first point. */

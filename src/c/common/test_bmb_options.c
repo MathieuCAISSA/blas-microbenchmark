@@ -770,6 +770,25 @@ int main(void)
         }
     }
 
+    /* One file a point: 257 files are more points than a sweep may have. */
+    {
+        bmb_options_t opts;
+        char list[2 + 257 * 2];
+        size_t k;
+
+        memcpy(list, "A=", 2);
+        for (k = 0; k < 257; k++) {
+            list[2 + 2 * k] = 'f';
+            list[3 + 2 * k] = k == 256 ? '\0' : ',';
+        }
+        if (parse_args(&opts, "--input", list, ARGS_END) != BMB_OPTIONS_ERROR || opts.input_count != 0) {
+            fail("--input A= of 257 files", "not refused");
+        } else {
+            ok("--input of 257 files refused, one past the 256 points of a sweep");
+        }
+        bmb_options_free(&opts);
+    }
+
     /* A ninth --input is refused before its name is stored: the next slot
      * past the last is input_count, which the name overwrote (#336, found
      * by fuzz_bmb_options). */

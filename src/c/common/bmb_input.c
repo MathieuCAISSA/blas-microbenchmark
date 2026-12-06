@@ -135,8 +135,8 @@ static int bmb_hash_file(FILE *in, bmb_input_file_t *f)
     while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
         bmb_sha256_update(&s, buf, n);
     }
-    if (ferror(in)) {
-        return -1;
+    if (ferror(in)) { /* GCOVR_EXCL_BR_LINE: a read error on a regular file just opened, which no test can cause */
+        return -1;     /* GCOVR_EXCL_LINE: a read error on a regular file just opened, which no test can cause */
     }
     bmb_sha256_hex(&s, f->sha256);
     return 0;
@@ -303,9 +303,11 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
         snprintf(msg, size, "%s: a shape too large for this machine's sizes", f->path);
         return -1;
     }
-    if (fseek(in, 0, SEEK_END) != 0 || (end = ftell(in)) < 0) {
+    if (fseek(in, 0, SEEK_END) != 0 || (end = ftell(in)) < 0) { /* GCOVR_EXCL_BR_LINE: fseek or ftell failing on a regular file */
+        /* GCOVR_EXCL_START: fseek or ftell failing on a regular file */
         snprintf(msg, size, "%s cannot be read", f->path);
         return -1;
+        /* GCOVR_EXCL_STOP */
     }
     if ((unsigned long) (end - f->offset) != values * (size_t) f->bytes) {
         snprintf(msg, size, "%s holds %ld bytes of values, where its shape says %zu", f->path,
@@ -407,14 +409,20 @@ static int bmb_probe_mtx(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
         snprintf(msg, size, "%s: %s, but %zu x %zu", f->path, symmetry, f->rows, f->cols);
         return -1;
     }
-    if (bmb_input_doubles(f) == 0) {
+    /* Two sizes up to INT_MAX, times two parts, fit a 64-bit size_t:
+     * only a 32-bit build can refuse them here. */
+    if (bmb_input_doubles(f) == 0) { /* GCOVR_EXCL_BR_LINE: only a 32-bit size_t, which no coverage job has */
+        /* GCOVR_EXCL_START: only a 32-bit size_t, which no coverage job has */
         snprintf(msg, size, "%s: a size too large for this machine's sizes", f->path);
         return -1;
+        /* GCOVR_EXCL_STOP */
     }
     pos = ftell(in);
-    if (pos < 0) {
+    if (pos < 0) { /* GCOVR_EXCL_BR_LINE: ftell failing on a regular file */
+        /* GCOVR_EXCL_START: ftell failing on a regular file */
         snprintf(msg, size, "%s cannot be read", f->path);
         return -1;
+        /* GCOVR_EXCL_STOP */
     }
     f->offset = pos;
     return 0;
@@ -439,9 +447,9 @@ int bmb_input_probe(const char *path, bmb_input_file_t *f, char *msg, size_t siz
         return -1;
     }
     r = f->npy ? bmb_probe_npy(in, f, msg, size) : bmb_probe_mtx(in, f, msg, size);
-    if (r == 0 && (fseek(in, 0, SEEK_SET) != 0 || bmb_hash_file(in, f) != 0)) {
-        snprintf(msg, size, "%s cannot be read", path);
-        r = -1;
+    if (r == 0 && (fseek(in, 0, SEEK_SET) != 0 || bmb_hash_file(in, f) != 0)) { /* GCOVR_EXCL_BR_LINE: fseek or a read failing on a regular file */
+        snprintf(msg, size, "%s cannot be read", path); /* GCOVR_EXCL_LINE: fseek or a read failing on a regular file */
+        r = -1;                                         /* GCOVR_EXCL_LINE: fseek or a read failing on a regular file */
     }
     fclose(in);
     return r;
@@ -451,8 +459,9 @@ size_t bmb_input_doubles(const bmb_input_file_t *f)
 {
     const size_t parts = f->complex ? 2 : 1;
 
-    if (f->rows > (size_t) -1 / f->cols / parts) {
-        return 0;
+    /* Sizes up to INT_MAX, two parts: past a 32-bit size_t only. */
+    if (f->rows > (size_t) -1 / f->cols / parts) { /* GCOVR_EXCL_BR_LINE: only a 32-bit size_t, which no coverage job has */
+        return 0;                                  /* GCOVR_EXCL_LINE: only a 32-bit size_t, which no coverage job has */
     }
     return f->rows * f->cols * parts;
 }
@@ -598,10 +607,12 @@ int bmb_input_read(const bmb_input_file_t *f, double *dst, char *msg, size_t siz
         snprintf(msg, size, "%s cannot be opened", f->path);
         return -1;
     }
-    if (fseek(in, f->offset, SEEK_SET) != 0) {
+    if (fseek(in, f->offset, SEEK_SET) != 0) { /* GCOVR_EXCL_BR_LINE: fseek failing on a regular file */
+        /* GCOVR_EXCL_START: fseek failing on a regular file */
         snprintf(msg, size, "%s cannot be read", f->path);
         fclose(in);
         return -1;
+        /* GCOVR_EXCL_STOP */
     }
     r = f->npy ? bmb_read_npy(in, f, dst, msg, size) : bmb_read_mtx(in, f, dst, msg, size);
     fclose(in);
