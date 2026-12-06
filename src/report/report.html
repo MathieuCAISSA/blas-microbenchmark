@@ -418,7 +418,9 @@ details[open] > summary { margin-bottom: 12px; }
       }).map(function (k) { return k.replace("_", " ") + " " + args[k]; }).join(", ");
     }
 
-    function identityOf(r) {
+    /* sets: the --input sets the series is keyed by, the run's unless
+     * given (#358). */
+    function identityOf(r, sets) {
       var machine = r.machine || {};
       /* --layout (#7): a column-major run is a series of its own. Files
        * without the field -- vector routines, results from before 1.4 --
@@ -435,7 +437,7 @@ details[open] > summary { margin-bottom: 12px; }
        * belong to other series: the files' SHA-256s, every set's, are
        * the key, and a hash of them names the series. Files before it,
        * and runs without it, had none. */
-      var inputs = inputsKey(r.run && r.run.inputs);
+      var inputs = inputsKey(sets || (r.run && r.run.inputs));
       /* --ld-pad (#163): a storage of its own, as the layout is. Files
        * before it, and vector routines, had none. */
       var pad = (r.run && r.run.ld_pad) || 0;
@@ -481,10 +483,44 @@ details[open] > summary { margin-bottom: 12px; }
       return routine;
     }
 
+    /* --input's sets (#336) are a run's points, a curve as a size sweep
+     * is; but two sets of the same size would be one point, the second
+     * taken for a duplicate of the first (#358). Such a run is drawn a
+     * series per set, each keyed by its own files. */
+    function perSet(r) {
+      var sets = r.run && r.run.inputs, seen = {}, i;
+      if (!Array.isArray(sets) || sets.length < 2) { return false; }
+      for (i = 0; i < r.results.length; i++) {
+        var row = r.results[i];
+        var k = [row.thread_count, row.dim1, row.dim2, row.dim3].join("x");
+        if (seen[k] !== undefined && seen[k] !== row.set) { return true; }
+        seen[k] = row.set;
+      }
+      return false;
+    }
+
     function addResult(file, r) {
-      var id = identityOf(r);
+      var split = perSet(r);
+      var touched = [];
       var i;
 
+      for (i = 0; i < r.results.length; i++) {
+        var set = r.results[i].set;
+        var rowId = split ? identityOf(r, [r.run.inputs[set] || {}]) : identityOf(r);
+        if (touched.indexOf(rowId) < 0) { touched.push(rowId); }
+      }
+      if (!touched.length) { touched.push(identityOf(r)); }
+      touched.forEach(function (id) { addRun(file, r, id); });
+
+      for (i = 0; i < r.results.length; i++) {
+        var row = r.results[i];
+        var id = split ? identityOf(r, [r.run.inputs[row.set] || {}]) : identityOf(r);
+        addPoint(file, r, id, row);
+      }
+    }
+
+    /* What a file says of its series as a whole. */
+    function addRun(file, r, id) {
       id.versions[r.version] = true;
       if (r.date) { id.dates.push(r.date); }
       if (id.files.indexOf(file) < 0) { id.files.push(file); }
@@ -498,46 +534,46 @@ details[open] > summary { margin-bottom: 12px; }
       if (run && id.runs.indexOf(run) < 0) { id.runs.push(run); }
       var command = commandText(r.run);
       if (command && id.commands.indexOf(command) < 0) { id.commands.push(command); }
+    }
 
-      for (i = 0; i < r.results.length; i++) {
-        var row = r.results[i];
-        var routine = routineFor(r, (row.dim3 === undefined) ? null : row.dim3);
-        /* Inputs of another type than the output (#322): the peak given
-         * to bmb_report, double precision's, says nothing of it. */
-        if (r.types && r.types.inputs) { routine.types = r.types.inputs + " into " + r.types.accumulator; }
-        var series = routine.series[id.key];
-        if (!series) {
-          series = routine.series[id.key] = { identity: id, points: {} };
-          routine.seriesOrder.push(series);
-        }
-        /* The peak the results were given (#249), a core's FLOP rate in
-         * the routine's precision and the memory bandwidth. */
-        if (r.peak_gflops_per_core > 0) { series.peakGflops = r.peak_gflops_per_core; }
-        if (r.peak_gbs > 0) { series.peakGbs = r.peak_gbs; }
-        var p = {
-          threads: row.thread_count, d1: row.dim1,
-          d2: (row.dim2 === undefined) ? null : row.dim2,
-          d3: (row.dim3 === undefined) ? null : row.dim3,
-          time: row.time_s, gflops: row.gflops, gbs: row.gbytes_per_s,
-          mean: row.mean_s, stddev: row.stddev_s, max: row.max_s, median: row.median_s,
-          q1: row.q1_s, q3: row.q3_s, samples: row.samples,
-          calls: row.calls_per_sample, copies: row.copies, file: file, verified: r.verified === true
-        };
-        var pkey = p.threads + "x" + p.d1 + "x" + p.d2;
-        var prev = series.points[pkey];
-        if (prev) {
-          var fast = (p.time < prev.time) ? p : prev;
-          var slow = (fast === p) ? prev : p;
-          routine.duplicates.push({ series: series, point: fast, kept: fast.file,
-                                    other: slow.file, gap: (slow.time / fast.time - 1) * 100 });
-          /* Every run is kept on the point drawn, the fastest (#4): the
-           * charts show their spread and the comparison tests it. */
-          fast.runs = prev.runs.concat([p]);
-          series.points[pkey] = fast;
-        } else {
-          p.runs = [p];
-          series.points[pkey] = p;
-        }
+    /* One row of a file, a point of its series. */
+    function addPoint(file, r, id, row) {
+      var routine = routineFor(r, (row.dim3 === undefined) ? null : row.dim3);
+      /* Inputs of another type than the output (#322): the peak given
+       * to bmb_report, double precision's, says nothing of it. */
+      if (r.types && r.types.inputs) { routine.types = r.types.inputs + " into " + r.types.accumulator; }
+      var series = routine.series[id.key];
+      if (!series) {
+        series = routine.series[id.key] = { identity: id, points: {} };
+        routine.seriesOrder.push(series);
+      }
+      /* The peak the results were given (#249), a core's FLOP rate in
+       * the routine's precision and the memory bandwidth. */
+      if (r.peak_gflops_per_core > 0) { series.peakGflops = r.peak_gflops_per_core; }
+      if (r.peak_gbs > 0) { series.peakGbs = r.peak_gbs; }
+      var p = {
+        threads: row.thread_count, d1: row.dim1,
+        d2: (row.dim2 === undefined) ? null : row.dim2,
+        d3: (row.dim3 === undefined) ? null : row.dim3,
+        time: row.time_s, gflops: row.gflops, gbs: row.gbytes_per_s,
+        mean: row.mean_s, stddev: row.stddev_s, max: row.max_s, median: row.median_s,
+        q1: row.q1_s, q3: row.q3_s, samples: row.samples,
+        calls: row.calls_per_sample, copies: row.copies, file: file, verified: r.verified === true
+      };
+      var pkey = p.threads + "x" + p.d1 + "x" + p.d2;
+      var prev = series.points[pkey];
+      if (prev) {
+        var fast = (p.time < prev.time) ? p : prev;
+        var slow = (fast === p) ? prev : p;
+        routine.duplicates.push({ series: series, point: fast, kept: fast.file,
+                                  other: slow.file, gap: (slow.time / fast.time - 1) * 100 });
+        /* Every run is kept on the point drawn, the fastest (#4): the
+         * charts show their spread and the comparison tests it. */
+        fast.runs = prev.runs.concat([p]);
+        series.points[pkey] = fast;
+      } else {
+        p.runs = [p];
+        series.points[pkey] = p;
       }
     }
 

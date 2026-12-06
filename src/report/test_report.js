@@ -42,8 +42,8 @@
   }
 
   /* One benchmark's JSON, as the C side writes it. rows: [threads, dim1,
-   * dim2 or null, time_s, gflops or null, gbytes_per_s or null, and
-   * GEMM's K under -K, dim3, or nothing]. */
+   * dim2 or null, time_s, gflops or null, gbytes_per_s or null, GEMM's K
+   * under -K, dim3, or nothing (undefined), and --input's set or nothing]. */
   function result(o) {
     var r = {
       version: "1.0.0", backend: o.backend || "openblas",
@@ -57,6 +57,7 @@
         if (x[4] !== null && x[4] !== undefined) { row.gflops = x[4]; }
         if (x[5] !== null && x[5] !== undefined) { row.gbytes_per_s = x[5]; }
         if (x[6] !== undefined) { row.dim3 = x[6]; }
+        if (x[7] !== undefined) { row.set = x[7]; }
         return row;
       })
     };
@@ -834,6 +835,26 @@
          "a series from files is named by a hash of them");
       eq(named.map(function (id) { return id.files.length; }).sort(), [1, 2],
          "the same files, in either order of their operands, make one series");
+
+      /* Two sets a run (#358): of other sizes, a curve; of the same size,
+       * a series each, neither point taken for the other's duplicate. */
+      var x = { X: { file: "x.mtx", sha256: "11" } }, y = { X: { file: "y.mtx", sha256: "22" } };
+      m = R.buildModel([
+        entry("sweep.json", { run: { inputs: [x, y] },
+                              rows: [[1, 3, null, 1e-6, 1, 8, undefined, 0], [1, 5, null, 2e-6, 1, 8, undefined, 1]] })
+      ]);
+      eq(m.identities.length, 1, "two sets of other sizes: one series");
+      eq(R.pointsOf(m.routines[0].seriesOrder[0]).length, 2, "two sets of other sizes: a point each, a curve");
+      m = R.buildModel([
+        entry("same.json", { run: { inputs: [x, y] },
+                             rows: [[1, 3, null, 1e-6, 1, 8, undefined, 0], [1, 3, null, 2e-6, 1, 8, undefined, 1]] })
+      ]);
+      var rt = m.routines[0];
+      eq(m.identities.length, 2, "two sets of the same size: a series each");
+      eq(rt.duplicates.length, 0, "two sets of the same size: neither a duplicate of the other");
+      eq(rt.seriesOrder.map(function (sr) { return R.pointsOf(sr)[0].time; }), [1e-6, 2e-6],
+         "two sets of the same size: each its own time");
+      eq(m.identities[0].files, ["same.json"], "and each series names the file");
     });
 
     /* ---- Inputs of another type (#322) ---- */
