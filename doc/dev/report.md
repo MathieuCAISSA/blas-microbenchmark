@@ -113,7 +113,10 @@ keeping with "nothing fetched". The decisions it implements are #1's, and
 the code points at them; the ones easiest to break by accident:
 
 - **A series is routine + backend + BLAS string + CPU + label + storage
-  order + cache + padding + arguments + star mode.** Files sharing one merge; a duplicate point keeps the fastest
+  order + cache + fill + input files + padding + arguments + star mode.**
+  The input files are every set's SHA-256s, in order (`inputsKey`): a
+  run's sets make one curve, unless two have the same size, when each
+  set is a series of its own (`perSet`, #358). Files sharing one merge; a duplicate point keeps the fastest
   and is reported. A file with no `layout` (vector routines, results from
   before 1.4) counts as row-major, so a library keeps one series, one
   colour, across its routines; a column-major one is named
@@ -150,7 +153,8 @@ the code points at them; the ones easiest to break by accident:
   quartiles measured with `-s`. The raw data has a row per run.
 - **History (#9)**, decided with the user over a separate comparison
   command: series of one library that differ only by version (backend,
-  CPU, label, storage order, cache, padding and arguments alike;
+  CPU, label, storage order, cache, fill, input files, padding and
+  arguments alike;
   `historyGroups`), three or more
   of them, two being the comparison chart's. A label that names the
   version, as `bmb_suite --blas openblas-0.3.26=...` gives one, counts

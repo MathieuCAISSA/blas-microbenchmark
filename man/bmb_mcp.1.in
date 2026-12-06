@@ -107,7 +107,9 @@ The result goes into the results directory as JSON, named
 or as
 .BR name ;
 the tool returns a row a point (threads, sizes, time, median, IQR,
-GFLOP/s, GB/s), whether it was verified, and the warnings.
+GFLOP/s, GB/s, and
+.BR \-\-input 's
+set), the fill, whether it was verified, and the warnings.
 .B inputs
 gives operands read from files
 .RB ( \-\-input ):
@@ -122,7 +124,13 @@ into a directory of the results directory: every routine, or some
 levels, precisions or routines, at a profile's sizes, for one library
 or several
 .RB ( blas ,
-.BR flexiblas ).
+.BR flexiblas ),
+with the run's options
+.RB ( threads ,
+.BR layout ,
+.BR cache ,
+.BR fill ,
+\&...).
 It returns a line a result, with its best rate, and the benchmarks that
 failed.
 .TP

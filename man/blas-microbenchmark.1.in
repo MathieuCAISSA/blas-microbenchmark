@@ -133,7 +133,9 @@ was built with
 .BR BUILD_BFLOAT16 ,
 ArmPL's, or MKL's cblas_gemm_bf16bf16f32.
 It is an extension too, skipped where the library has neither.
-Its operands are the fill every routine uses, rounded to bfloat16;
+Its operands are the fill every routine uses, or
+.BR \-\-input 's
+files, rounded to bfloat16;
 .B \-\-verify
 checks C against those bfloat16 values, whose products float holds
 exactly, with single precision's tolerance for K additions, which a
@@ -491,12 +493,13 @@ file of every
 .B \-\-input
 makes the
 .IR k th
-point, so each gives as many.
+point, so each gives as many, 256 at most; a file name cannot hold a
+comma.
 The sizes are the files':
 .BR \-v ", " \-m ", " \-M ", " \-K
-and
+and a
 .B \-\-batch\-count
-cannot be given with it.
+above 1 cannot be given with it.
 See
 .BR "Operands from files" .
 .TP
@@ -738,8 +741,8 @@ tpsv; see
 and rot applies a plane (Givens) rotation, given by its cosine and sine,
 to two vectors.
 Sparse matrices are not in the dense BLAS these libraries implement, and
-no benchmark takes one; nor, for now, can the operands be read from
-files.
+no benchmark takes one; dense ones can be read from files (see
+.BR "Operands from files" ).
 .PP
 .B \-\-fill
 gives the operands other values, the same in every run, and every
@@ -801,7 +804,9 @@ matrix, or a NumPy array of one dimension; GEMM's A as
 or
 .IR K "\(mu" M
 with
-.BR "\-\-trans T" ;
+.B \-\-trans T
+or
+.BR C ;
 symm's, hemm's, trmm's and trsm's A as
 .IR N "\(mu" N
 with
@@ -836,14 +841,19 @@ A NumPy file holds float32, float64, complex64 or complex128 values,
 little\-endian, in C or Fortran order.
 Real values are refused for a complex routine and complex ones for a
 real routine.
-Values are rounded to the routine's precision: a float64 file read by
-a single\-precision routine says so on standard error.
+Values are rounded to the routine's precision: a NumPy file of a wider
+type says so on standard error (float64 read in single precision, either
+read as sbgemm's bfloat16); a Matrix Market file, decimal text, does
+not.
 A value that is not a finite number is refused.
 .PP
 Before the first point, every file is read through and checked against
 the routine, so that a mistake costs nothing; a set whose values would
 take more than half the machine's memory as doubles is refused before
 any is read.
+A file's sizes are at most 2147483647, an ILP64 build's too, and
+.B \-\-ld\-pad
+may not take one past it.
 Every output records each set's files, as given, with their sizes,
 their type and their SHA\-256, and each point its set (see
 .BR OUTPUT );

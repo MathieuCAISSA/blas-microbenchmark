@@ -350,17 +350,24 @@ class Server:
             for k in ('gflops', 'gbytes_per_s'):
                 if k in p:
                     row[k] = p[k]
+            # --input's set (#336): two sets of one size are otherwise
+            # two rows alike (#358).
+            if 'set' in p:
+                row['set'] = p['set']
             rows.append(row)
         out = {'file': os.path.relpath(path, self.results), 'routine': r['routine'],
                'backend': r.get('backend'), 'blas': r.get('blas'),
                'label': r.get('label'), 'verified': r.get('verified') is True,
                'arguments': (r.get('run') or {}).get('arguments'),
+               'fill': (r.get('run') or {}).get('fill'),
                'rows': rows, 'warnings': warnings or []}
         lines = ['%s, %s%s, %s, in %s' % (
             r['routine'], r.get('backend'), ' (%s)' % r['label'] if r.get('label') else '',
             'verified' if out['verified'] else 'NOT verified', out['file'])]
         for row in rows:
             size = ' x '.join(str(row[k]) for k in ('dim1', 'dim2', 'dim3') if k in row)
+            if 'set' in row:
+                size += ' (input set %d)' % row['set']
             rate = ', '.join('%g %s' % (row[k], u) for k, u in
                              (('gflops', 'GFLOP/s'), ('gbytes_per_s', 'GB/s')) if k in row)
             lines.append('  %s threads, %s: %.3g s%s, %s' % (

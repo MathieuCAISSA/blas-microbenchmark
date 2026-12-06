@@ -147,6 +147,8 @@ check(by.get(21, {}).get('result') == {}, 'ping')
 files = result(22).get('structuredContent', {})
 check(result(22).get('isError') is False and [r.get('dim1') for r in files.get('rows', [])] == [3],
       'run_benchmark ddot on files: %s' % text(22))
+check([r.get('set') for r in files.get('rows', [])] == [0] and files.get('fill') == 'pattern',
+      'run_benchmark ddot on files: a row without its set, or the result without its fill')
 saved = json.load(open(os.path.join(T, 'results', 'files.json')))
 check(saved.get('run', {}).get('inputs', [{}])[0].get('X', {}).get('file', '').endswith('/in/x.mtx'),
       'run_benchmark ddot on files: the files not recorded')

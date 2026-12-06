@@ -126,10 +126,12 @@ a series of another fill than the pattern is named by it, and results
 from before 1.11.0 count as the pattern),
 input files
 .RB ( \-\-input ;
-a series of operands read from files is keyed by their SHA\-256s and
-named
+a series of operands read from files is keyed by the SHA\-256s of every
+set, in their order, and named
 .B files
-and eight hexadecimal digits of a hash of them)
+and eight hexadecimal digits of a hash of them; a run's sets are a
+curve, as a sweep's sizes are, unless two have the same size, when each
+set is a series of its own)
 and the routine's arguments
 .RB ( \-\-trans ,
 .BR \-\-uplo ,
