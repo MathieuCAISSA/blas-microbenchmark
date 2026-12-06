@@ -521,16 +521,16 @@ int main(void)
      * the eight before it are, each found again. */
     {
         static const char *const names[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I"};
-        static const double v[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+        static const double vals[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
         size_t n;
         int kept = 1;
 
         for (n = 0; n < 9; n++) {
-            bmb_bench_set_input(names[n], &v[n]);
+            bmb_bench_set_input(names[n], &vals[n]);
         }
-        bmb_bench_set_input("C", &v[8]);
+        bmb_bench_set_input("C", &vals[8]);
         for (n = 0; n < 8; n++) {
-            kept = kept && bmb_bench_input(names[n]) == (n == 2 ? &v[8] : &v[n]);
+            kept = kept && bmb_bench_input(names[n]) == (n == 2 ? &vals[8] : &vals[n]);
         }
         check(kept && bmb_bench_input("I") == NULL,
               "--input's values by name: eight kept, set again by name, a ninth not kept");
