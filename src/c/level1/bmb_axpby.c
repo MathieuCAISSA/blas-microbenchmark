@@ -23,6 +23,7 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
 {
     bmb_ctx_t *ctx;
     size_t i;
+    int from_file;
 
     (void) dim2;
     (void) thread_count;
@@ -48,12 +49,16 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    bmb_fill(ctx->x, dim1, 0, 31);
-    bmb_fill(ctx->y, dim1, 7, 53);
+    from_file = bmb_operand_file("X", ctx->x, dim1, 1, 1, 0);
+    if (!from_file) {
+        bmb_fill(ctx->x, dim1, 0, 31);
+    }
+    bmb_operand_vector("Y", ctx->y, dim1, 7, 53);
     /* Half a step off the fill's grid, which has a 0 in every hundred;
      * scaled as --fill subnormal scales the fill, and none under --fill
-     * zero, whose y stays 0 (#335). */
-    if (bmb_bench_fill() != BMB_FILL_ZERO) {
+     * zero, whose y stays 0 (#335). Not a file's x (#336), whose values
+     * are the user's. */
+    if (!from_file && bmb_bench_fill() != BMB_FILL_ZERO) {
         const bmb_real_t step = BMB_R(0.005)
                                 * (bmb_bench_fill() == BMB_FILL_SUBNORMAL ? bmb_subnormal_scale() : BMB_R(1.0));
 
@@ -154,11 +159,19 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): the vectors x and y, of N elements each. */
+static const bmb_operand_spec_t operands[] = {
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {"Y", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(axpby);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Vector size";
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;

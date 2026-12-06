@@ -125,6 +125,16 @@ own_option() {
     return 1
 }
 
+# input_option WORD: true when WORD is --input (#336), by any prefix
+# getopt_long takes: a set of files belongs to one routine's operands,
+# where a suite runs many routines.
+input_option() {
+    case $1 in
+    --in | --inp*) return 0 ;;
+    esac
+    return 1
+}
+
 # in_list WORD LIST: true when LIST (words, or empty for all) has WORD.
 in_list() {
     [ -z "$2" ] && return 0
@@ -252,6 +262,7 @@ case $out in
 esac
 for w in "$@"; do
     own_option "$w" && refuse "$w: bmb_suite sets -o and -f itself, and the peak is given to bmb_report"
+    input_option "$w" && refuse "$w: a set of files belongs to one routine's operands: give --input to that routine's benchmark, bmb_<routine>"
     # getopt_long takes --lab for --label; --la is --layout's too.
     case $w in
     -l* | --lab*)
@@ -303,6 +314,7 @@ EOF
 ) || refuse "--profile: $profile_name is not a profile (a line a level or a routine, then its options)"
 for w in $profile; do
     own_option "$w" && refuse "--profile: $profile_name gives $w: bmb_suite sets -o and -f itself, and the peak is given to bmb_report"
+    input_option "$w" && refuse "--profile: $profile_name gives $w: a set of files belongs to one routine's operands"
 done
 
 # profile_options ROUTINE LEVEL: the profile's options for ROUTINE.

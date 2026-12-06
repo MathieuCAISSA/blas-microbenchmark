@@ -137,6 +137,10 @@ it comes from in brackets.
 - [ ] A number from outside (an option, an environment variable, a file)
   is parsed strictly: digits only, within bounds. `strtoul` takes `-2`
   and wraps it (4294967294 threads, #24).
+- [ ] A fixed array is indexed only after its bound is checked: nothing
+  is written through `&a[count]` first. A ninth `--input` had its name
+  written past `opts->inputs`, over `input_count`, before the count was
+  checked; the fuzzer found it, the review did not (#336).
 - [ ] Sizes cannot wrap `size_t` or the `int` BLAS takes
   ([test_bmb_size_limits.sh](../AGENTS.md#tests)). The parser's ceiling
   is for elements of 8 bytes: a routine with larger ones checks its own

@@ -35,7 +35,18 @@ typedef struct {
     double q3_s;
     unsigned int copies; /* --cache cold: the copies of the operands rotated over */
     unsigned int samples; /* the samples taken: -i, or more with -T and -e (#164) */
+    size_t set;          /* --input (#336): the set of files measured */
 } bmb_result_row_t;
+
+/* --input (#336): a file an operand was read from. */
+typedef struct {
+    const char *name;    /* the operand: A, B, X... */
+    const char *path;    /* as the command line gave it */
+    const char *sha256;  /* of the whole file, 64 hexadecimal digits */
+    size_t rows, cols;
+    const char *type;    /* float32, float64, complex64, complex128 (.npy),
+                          * or text (.mtx) */
+} bmb_result_input_t;
 
 typedef struct {
     const char *routine_name;
@@ -80,6 +91,11 @@ typedef struct {
     const char *accumulator_type; /* "fp32", with input_type */
     const char *star_cpus;  /* --star (#173): the CPUs the instances are
                              * pinned to, in order, "0-3"; NULL without */
+    /* --input (#336): input_count files a set, input_sets sets, set after
+     * set; NULL and 0 without. */
+    const bmb_result_input_t *inputs;
+    size_t input_count;
+    size_t input_sets;
     int has_stats;
     int has_flops;
     int has_bytes;

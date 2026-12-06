@@ -20,6 +20,21 @@ releases with the same major version can be compared and read by the same
   and still catches a library that flushes subnormals to zero. Every
   output records the fill, `bmb_report` keeps each a series of its own,
   and `bmb_mcp`'s `run_benchmark` and `run_suite` take it.
+- `--input NAME=FILE[,FILE...]` reads an operand from a file (#336), to
+  check a library on one's own matrices with `--verify`: Matrix Market's
+  dense format (`.mtx`, `array`: real, integer or complex; general,
+  symmetric, skew-symmetric or Hermitian) or NumPy's (`.npy`: float32,
+  float64, complex64, complex128, C or Fortran order). Every routine
+  takes the operands it reads (A, B, x, y) as it is passed them, a
+  transposed A stored K x M; a band or packed matrix is given whole, a
+  band's K read from it. The sizes are the files', checked against each
+  other and the routine before anything runs, with every value; several
+  files, separated by commas, are several points, one a set. Every
+  output records each file with its sizes, type and SHA-256, and each
+  point its set; `bmb_report` keeps the series of other files apart;
+  `bmb_mcp`'s `run_benchmark` takes `inputs` from inside its results
+  directory, and `bmb_suite` refuses the option, which belongs to one
+  routine.
 
 ### Changed
 - The text and CSV outputs' operands line names the fill first:

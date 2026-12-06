@@ -565,6 +565,25 @@ weighing what the fix costs.
   500 from 29.7 GFLOP/s to 0.21, ddot at 10^6 from 1.1 to 0.2; zero made
   dgemm faster, at 48.6.
 
+- **Operands from files (#336).** A routine that reads an operand fills
+  it through `bmb_operand()`, `bmb_operand_vector()` or
+  `bmb_operand_rhs()` (`bmb_prec.h`), `bmb_operand_band()`
+  (`bmb_band.h`) or `bmb_operand_packed()` (`bmb_packed.h`): the values
+  `--input` gives it, from `bmb_bench_input()`, or else the fill. A
+  triangular matrix keeps its own values and then calls
+  `bmb_operand_file()`, which overwrites them only when a file gives
+  them. Its `main()` declares the operands a file can give, with
+  `BMB_OPERANDS(bench, operands)`: each one's name and the sizes of its
+  matrix as stored and passed, `BMB_DIM_1`, `_2`, `_3` or `_ONE` for a
+  vector's columns, others under `--trans` or `--side R`
+  (`bmb_operand_spec_t`, `bmb_bench.h`). The driver (`bmb_in_check()`,
+  `bmb_bench.c`) infers each set's sizes from these and refuses files
+  that disagree, before anything runs; a band's K it reads from the
+  values. The reader (`bmb_input.c`) takes Matrix Market's dense files
+  and NumPy's, row by row into doubles, and hashes them with its own
+  SHA-256. `test_bmb_input.sh` gives every routine its operands from
+  files, its family's in `inputs()`: a new family goes there too.
+
 - **Star mode (#173).** `--star` forks the instances in
   `bmb_star.c`, N for a `-t` count of N, each pinned with
   `sched_setaffinity` before it allocates, so its operands are first

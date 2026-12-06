@@ -41,8 +41,8 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    bmb_fill(ctx->x, dim1, 0, 31);
-    bmb_fill(ctx->y, dim1, 7, 53);
+    bmb_operand_vector("X", ctx->x, dim1, 0, 31);
+    bmb_operand_vector("Y", ctx->y, dim1, 7, 53);
 
     return ctx;
 }
@@ -101,11 +101,19 @@ static int verify(void *vctx, char *msg, size_t size)
                              bmb_tolerance((size_t) ctx->n), msg, size);
 }
 
+/* --input (#336): the vectors x and y, of N elements each. */
+static const bmb_operand_spec_t operands[] = {
+    {"X", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {"Y", BMB_DIM_1, BMB_DIM_ONE, BMB_WHEN_NEVER, 0, 0, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(dot);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Vector size";
     bench.dim2_label = NULL;
     bench.use_vector_range = 1;

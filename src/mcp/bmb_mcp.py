@@ -274,6 +274,19 @@ class Server:
                 opts += [flag, str(args[field])]
         if args.get('verify') is False:
             opts.append('-C')
+        # --input (#336): files inside the results directory only, as
+        # read_result reads; a path a point.
+        inputs = args.get('inputs') or {}
+        for op in sorted(inputs):
+            paths = inputs[op]
+            if not re.match(r'^[A-Za-z0-9]{1,7}$', op):
+                raise Refused('inputs: %r is not an operand\'s name (A, B, X, Y...)' % op)
+            if not isinstance(paths, list) or not paths or not all(isinstance(x, str) for x in paths):
+                raise Refused('inputs: %s is a list of paths, a point each' % op)
+            files = [self.inside(x) for x in paths]
+            if any(',' in f for f in files):
+                raise Refused('inputs: %s: a path with a comma cannot be given' % op)
+            opts += ['--input', '%s=%s' % (op, ','.join(files))]
         # Its counts first, which measure and allocate nothing: the
         # options are checked as the benchmark checks them, and each
         # point's operands sized against the memory.
@@ -468,6 +481,8 @@ class Server:
             'label': {'type': 'string', 'description': '-l: tag the results, e.g. "turbo off"'},
             'peak_gflops': number('--peak-gflops: a core\'s peak in GFLOP/s, as known'),
             'peak_gbs': number('--peak-gbs: the memory bandwidth in GB/s, as known'),
+            'inputs': {'type': 'object', 'additionalProperties': {'type': 'array', 'items': {'type': 'string'}},
+                       'description': '--input: operands read from files in the results directory, .mtx (Matrix Market, array) or .npy: each operand (A, B, X, Y) a list of paths relative to it, a path a point; the sizes are then the files\', and no size is given'},
             'verify': {'type': 'boolean', 'description': 'check each point against a reference first (default: true); false only to time a library known to be right'},
             'name': dict(name, description='the result file\'s name, without .json (default: <routine>-<n>)'),
         }

@@ -66,18 +66,21 @@ static float bmb_from_bf16(uint16_t h)
     return f;
 }
 
-/* count elements of the fill every routine uses (bmb_fill), offset by
- * shift, rounded to bfloat16: through bmb_fill(), so that --fill reaches
- * them (#352). 0, or -1 when out of memory. */
-static int bmb_fill_bf16(uint16_t *x, size_t count, size_t shift)
+/* A rows x cols operand of the fill every routine uses (bmb_fill), offset
+ * by shift, or of the file --input gives it (#336), as bmb_operand()
+ * stores either, rounded to bfloat16: through bmb_fill(), so that --fill
+ * reaches them (#352). 0, or -1 when out of memory. */
+static int bmb_fill_bf16(const char *name, uint16_t *x, size_t rows, size_t cols, size_t ld, int col,
+                         size_t shift)
 {
+    const size_t count = (col ? cols : rows) * ld;
     float *f = malloc(count * sizeof(*f));
     size_t i;
 
     if (f == NULL) {
         return -1;
     }
-    bmb_fill(f, count, shift, 0);
+    bmb_operand(name, f, rows, cols, ld, col, shift, 0);
     for (i = 0; i < count; i++) {
         x[i] = bmb_to_bf16(f[i]);
     }
@@ -135,7 +138,8 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
         return NULL;
     }
 
-    if (bmb_fill_bf16(ctx->a, ctx->sa, 0) != 0 || bmb_fill_bf16(ctx->b, ctx->sb, 7) != 0) {
+    if (bmb_fill_bf16("A", ctx->a, ra, ca, lda, col, 0) != 0
+        || bmb_fill_bf16("B", ctx->b, rb, cb, ldb, col, 7) != 0) {
         free(ctx->a);
         free(ctx->b);
         free(ctx->c);
@@ -267,11 +271,21 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, M x K, or K x M with --trans T, and B, K x N, or
+ * N x K, real files rounded to bfloat16. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_3, BMB_WHEN_TRANS_A, BMB_DIM_3, BMB_DIM_1, BMB_SHAPE_FULL},
+    {"B", BMB_DIM_3, BMB_DIM_2, BMB_WHEN_TRANS_B, BMB_DIM_2, BMB_DIM_3, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = "sbgemm";
+    BMB_OPERANDS(bench, operands);
+    bench.operand_bytes = BMB_BF16_BYTES;
     bench.dim1_label = "Matrix dim1 (M=K)";
     bench.dim2_label = "Matrix dim2 (N)";
     bench.dim3_label = "Matrix dim3 (K)";

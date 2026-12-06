@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,6 +9,7 @@
 
 #include "bmb_bench.h"
 #include "bmb_build.h"
+#include "bmb_input.h"
 #include "bmb_log.h"
 #include "bmb_machine.h"
 #include "bmb_print.h"
@@ -240,6 +242,18 @@ static unsigned int bmb_choose_batch(const bmb_benchmark_t *bench, bmb_operands_
  * when dim1 stands for it. */
 static size_t bmb_dim3;
 
+/* --input (#336): the set of files the point being measured reads, and
+ * the others (see bmb_in_check()). */
+static size_t bmb_in_set;
+static size_t bmb_in_count, bmb_in_sets;
+/* Copies, not pointers into main's options: CodeQL's
+ * cpp/stack-address-escape. */
+static char bmb_in_names[BMB_MAX_INPUTS][BMB_MAX_INPUT_NAME + 1];
+static const double *bmb_in_values[BMB_MAX_INPUTS];
+static bmb_input_file_t *bmb_in_files;     /* set after set */
+static bmb_result_input_t *bmb_in_record;  /* the same, for the results */
+static size_t (*bmb_in_dims)[4];           /* each set's dim1, 2 and 3 */
+
 /* --verify, for one point: one call on the operands about to be timed,
  * checked against a reference. 0 when the result is right, -2 when it is
  * wrong, -1 when it could not be checked. Under --star, what all the
@@ -263,6 +277,9 @@ static int bmb_verify_point(const bmb_benchmark_t *bench, void *ctx,
                  bmb_star_cpu());
     } else {
         snprintf(who, sizeof(who), "%u thread%s", thread_count, thread_count == 1 ? "" : "s");
+    }
+    if (bmb_in_sets != 0) {
+        snprintf(who + strlen(who), sizeof(who) - strlen(who), ", --input set %zu", bmb_in_set);
     }
     if (bmb_dim3 != 0) {
         snprintf(where, sizeof(where), "%s, %s %zu, %s %zu, %s %zu, %s",
@@ -526,6 +543,7 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
     row->dim1 = dim1;
     row->dim2 = dim2;
     row->dim3 = bmb_dim3;
+    row->set = bmb_in_set;
     row->batch = batch;
     bmb_compute_stats(times, n, row);
 
@@ -707,6 +725,9 @@ static int bmb_star_check(bmb_options_t *opts)
     return 0;
 }
 
+static int bmb_in_sweep(const bmb_benchmark_t *bench, const bmb_options_t *opts,
+                        unsigned int thread_count, bmb_result_set_t *rs);
+
 static int bmb_sweep_dim1(const bmb_benchmark_t *bench, const bmb_options_t *opts,
                            unsigned int thread_count, bmb_result_set_t *rs)
 {
@@ -714,6 +735,10 @@ static int bmb_sweep_dim1(const bmb_benchmark_t *bench, const bmb_options_t *opt
     const bmb_range_t *range2 = &opts->matrix_dim2;
     size_t i1;
     int status = 0;
+
+    if (bmb_in_sets != 0) {
+        return bmb_in_sweep(bench, opts, thread_count, rs);
+    }
 
     for (i1 = 0; i1 < range1->count; i1++) {
         size_t d1 = range1->values[i1];
@@ -1023,6 +1048,415 @@ static void bmb_warn_unused_options(const bmb_benchmark_t *bench, const bmb_opti
     }
 }
 
+/* --input (#336): operands read from files.
+ *
+ * Before anything is measured, every file of every set is probed (its
+ * header, its SHA-256) and checked against the routine: a name it has, a
+ * shape it takes, sizes the other files agree with, values of its kind
+ * (real or complex), all of a set within half the machine's memory; then
+ * read once, so that a value that is not a number stops the run before
+ * its first point, not in the middle of it. A band matrix's K is read
+ * from its values then. At each point, its set's files are read again,
+ * into doubles that setup() copies (bmb_operand(), bmb_prec.h). */
+
+const double *bmb_bench_input(const char *name)
+{
+    size_t i;
+
+    for (i = 0; i < bmb_in_count; i++) {
+        if (strcmp(bmb_in_names[i], name) == 0) {
+            return bmb_in_values[i];
+        }
+    }
+    return NULL;
+}
+
+void bmb_bench_set_input(const char *name, const double *values)
+{
+    size_t i;
+
+    for (i = 0; i < bmb_in_count; i++) {
+        if (strcmp(bmb_in_names[i], name) == 0) {
+            bmb_in_values[i] = values;
+            return;
+        }
+    }
+    if (bmb_in_count < BMB_MAX_INPUTS) {
+        snprintf(bmb_in_names[bmb_in_count], sizeof(bmb_in_names[0]), "%s", name);
+        bmb_in_values[bmb_in_count++] = values;
+    }
+}
+
+static const bmb_operand_spec_t *bmb_in_spec(const bmb_benchmark_t *bench, const char *name)
+{
+    const bmb_operand_spec_t *s;
+
+    for (s = bench->operands; s != NULL && s->name != NULL; s++) {
+        if (strcmp(s->name, name) == 0) {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+/* The size code of an operand's rows (1) or columns (0), --trans and
+ * --side taken into account. */
+static int bmb_in_code(const bmb_operand_spec_t *s, int rows)
+{
+    int alt;
+
+    switch (s->when) {
+    case BMB_WHEN_TRANS_A:
+        alt = bmb_trans[0] != 'N';
+        break;
+    case BMB_WHEN_TRANS_B:
+        alt = bmb_trans[1] != 'N';
+        break;
+    case BMB_WHEN_SIDE_R:
+        alt = bmb_side == 'R';
+        break;
+    default:
+        alt = 0;
+        break;
+    }
+    return rows ? (alt ? s->rows_t : s->rows) : (alt ? s->cols_t : s->cols);
+}
+
+static const char *bmb_in_label(const bmb_benchmark_t *bench, int code)
+{
+    if (code == BMB_DIM_1) {
+        return bench->dim3_label != NULL ? bench->dim1_label_dim3 : bench->dim1_label;
+    }
+    return code == BMB_DIM_2 ? bench->dim2_label : bench->dim3_label;
+}
+
+static const char *bmb_in_type(const bmb_input_file_t *f)
+{
+    if (!f->npy) {
+        return "text";
+    }
+    if (f->complex) {
+        return f->bytes == 4 ? "complex64" : "complex128";
+    }
+    return f->bytes == 4 ? "float32" : "float64";
+}
+
+/* The names of the operands a file can give, "A, B or C", into buf; with
+ * code nonzero, only those one of whose sizes it is, with this run's
+ * --trans and --side. */
+static void bmb_in_names_of(const bmb_benchmark_t *bench, int code, char *buf, size_t size)
+{
+    const bmb_operand_spec_t *s, *last = NULL;
+    size_t used = 0;
+
+    buf[0] = '\0';
+    for (s = bench->operands; s->name != NULL; s++) {
+        if (code == 0 || bmb_in_code(s, 1) == code || bmb_in_code(s, 0) == code
+            || (code == BMB_DIM_2 && s->shape != BMB_SHAPE_FULL)) {
+            if (last != NULL) {
+                used += (size_t) snprintf(buf + used, size - used, "%s%s", used != 0 ? ", " : "",
+                                          last->name);
+                if (used >= size) {
+                    return;
+                }
+            }
+            last = s;
+        }
+    }
+    if (last != NULL) {
+        snprintf(buf + used, size - used, "%s%s", used != 0 ? " or " : "", last->name);
+    }
+}
+
+/* How far from the diagonal an n x n band matrix's nonzero elements
+ * reach: either side, or within --uplo's triangle. */
+static size_t bmb_in_band(const double *v, size_t n, int parts, int shape)
+{
+    size_t i, j, k = 0;
+    int p;
+
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++) {
+            const size_t d = i > j ? i - j : j - i;
+
+            if (d <= k || (shape == BMB_SHAPE_BAND_UPLO && (bmb_uplo == 'U' ? j < i : j > i))) {
+                continue;
+            }
+            for (p = 0; p < parts; p++) {
+                if (fabs(v[(i * n + j) * (size_t) parts + (size_t) p]) > 0.0) {
+                    k = d;
+                }
+            }
+        }
+    }
+    return k;
+}
+
+/* The machine's memory, in bytes, from /proc/meminfo; 0 when unknown. */
+static unsigned long long bmb_in_memory(void)
+{
+    FILE *f = fopen("/proc/meminfo", "r");
+    char line[256];
+    unsigned long long kb = 0;
+
+    if (f == NULL) {
+        return 0; /* GCOVR_EXCL_LINE: Linux always has it */
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        if (sscanf(line, "MemTotal: %llu kB", &kb) == 1) {
+            break;
+        }
+    }
+    fclose(f);
+    return kb * 1024ull;
+}
+
+static void bmb_in_free(void)
+{
+    free(bmb_in_files);
+    free(bmb_in_record);
+    free(bmb_in_dims);
+    bmb_in_files = NULL;
+    bmb_in_record = NULL;
+    bmb_in_dims = NULL;
+}
+
+/* One size of set `set` that operand `name` gives: 0, or -1 when another
+ * operand gave it otherwise. */
+static int bmb_in_put(const bmb_benchmark_t *bench, size_t set, size_t dims[4], const char *from[4],
+                      int code, size_t value, const char *name)
+{
+    char msg[512];
+
+    if (dims[code] == 0) {
+        dims[code] = value;
+        from[code] = name;
+        return 0;
+    }
+    if (dims[code] == value) {
+        return 0;
+    }
+    snprintf(msg, sizeof(msg), "--input, set %zu: %s's file makes %s %zu, and %s's %zu.", set,
+             from[code], bmb_in_label(bench, code), dims[code], name, value);
+    bmb_log_error(msg);
+    return -1;
+}
+
+/* Reads file i of set into a new buffer of doubles, NULL with a message
+ * when it cannot. */
+static double *bmb_in_load(size_t set, size_t i)
+{
+    const bmb_input_file_t *f = &bmb_in_files[set * bmb_in_count + i];
+    double *v = malloc(bmb_input_doubles(f) * sizeof(*v));
+    char why[512], msg[640];
+
+    if (v == NULL) {
+        snprintf(msg, sizeof(msg), "--input %s: out of memory reading %s.", bmb_in_names[i], f->path);
+        bmb_log_error(msg);
+        return NULL;
+    }
+    if (bmb_input_read(f, v, why, sizeof(why)) != 0) {
+        snprintf(msg, sizeof(msg), "--input %s: %s", bmb_in_names[i], why);
+        bmb_log_error(msg);
+        free(v);
+        return NULL;
+    }
+    return v;
+}
+
+/* Every set's files, checked and their sizes inferred, as said above. 0,
+ * or -1 with a message. */
+static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
+{
+    const size_t n = opts->input_count, sets = opts->input_sets;
+    const unsigned long long memory = bmb_in_memory();
+    char msg[1024], why[512], names[128];
+    size_t set, i;
+
+    if (bench->operands == NULL) {
+        snprintf(msg, sizeof(msg), "--input: %s takes no operand from a file.", bench->routine_name);
+        bmb_log_error(msg);
+        return -1;
+    }
+    bmb_in_count = n;
+    bmb_in_sets = sets;
+    for (i = 0; i < n; i++) {
+        snprintf(bmb_in_names[i], sizeof(bmb_in_names[0]), "%s", opts->inputs[i].name);
+        bmb_in_values[i] = NULL;
+        if (bmb_in_spec(bench, opts->inputs[i].name) == NULL) {
+            bmb_in_names_of(bench, 0, names, sizeof(names));
+            snprintf(msg, sizeof(msg), "--input %s: %s has no operand %s; a file can give %s.",
+                     opts->inputs[i].name, bench->routine_name, opts->inputs[i].name, names);
+            bmb_log_error(msg);
+            return -1;
+        }
+    }
+    bmb_in_files = calloc(sets * n, sizeof(*bmb_in_files));
+    bmb_in_record = calloc(sets * n, sizeof(*bmb_in_record));
+    bmb_in_dims = calloc(sets, sizeof(*bmb_in_dims));
+    if (bmb_in_files == NULL || bmb_in_record == NULL || bmb_in_dims == NULL) {
+        bmb_log_error("Out of memory while reading --input."); /* GCOVR_EXCL_LINE: out of memory */
+        return -1;                                             /* GCOVR_EXCL_LINE: out of memory */
+    }
+    for (set = 0; set < sets; set++) {
+        size_t *dims = bmb_in_dims[set];
+        const char *from[4] = {NULL, NULL, NULL, NULL};
+        unsigned long long total = 0;
+        int code, band = 0;
+
+        for (i = 0; i < n; i++) {
+            bmb_input_file_t *f = &bmb_in_files[set * n + i];
+            const bmb_operand_spec_t *s = bmb_in_spec(bench, bmb_in_names[i]);
+            const int r = bmb_in_code(s, 1), c = bmb_in_code(s, 0);
+            size_t rows, cols;
+
+            if (bmb_input_probe(opts->inputs[i].files[set], f, why, sizeof(why)) != 0) {
+                snprintf(msg, sizeof(msg), "--input %s: %s", bmb_in_names[i], why);
+                bmb_log_error(msg);
+                return -1;
+            }
+            if (f->complex != bench->operands_complex) {
+                snprintf(msg, sizeof(msg), "--input %s: %s holds %s values, and %s takes %s ones.",
+                         bmb_in_names[i], f->path, f->complex ? "complex" : "real", bench->routine_name,
+                         bench->operands_complex ? "complex" : "real");
+                bmb_log_error(msg);
+                return -1;
+            }
+            rows = f->rows;
+            cols = f->cols;
+            /* A vector given as a row. */
+            if (c == BMB_DIM_ONE && rows == 1 && cols != 1) {
+                rows = cols;
+                cols = 1;
+            }
+            if ((r == BMB_DIM_ONE && rows != 1) || (c == BMB_DIM_ONE && cols != 1)) {
+                snprintf(msg, sizeof(msg), "--input %s: %s is %zu x %zu, and %s's %s is a vector.",
+                         bmb_in_names[i], f->path, f->rows, f->cols, bench->routine_name,
+                         bmb_in_names[i]);
+                bmb_log_error(msg);
+                return -1;
+            }
+            if (r == c && rows != cols) {
+                snprintf(msg, sizeof(msg), "--input %s: %s is %zu x %zu, and %s's %s is square.",
+                         bmb_in_names[i], f->path, f->rows, f->cols, bench->routine_name, bmb_in_names[i]);
+                bmb_log_error(msg);
+                return -1;
+            }
+            if (s->shape != BMB_SHAPE_FULL) {
+                band = 1;
+            }
+            if ((r != BMB_DIM_ONE && bmb_in_put(bench, set, dims, from, r, rows, bmb_in_names[i]) != 0)
+                || (c != BMB_DIM_ONE && bmb_in_put(bench, set, dims, from, c, cols, bmb_in_names[i]) != 0)) {
+                return -1;
+            }
+            /* A file of doubles that size_t cannot count, or that the
+             * memory cannot hold with the routine's copy of it. */
+            if (bmb_input_doubles(f) == 0 || bmb_input_doubles(f) > SIZE_MAX / 16) {
+                total = ULLONG_MAX;
+            } else if (total != ULLONG_MAX) {
+                total += (unsigned long long) bmb_input_doubles(f) * 8ull;
+            }
+            bmb_in_record[set * n + i].name = bmb_in_names[i];
+            bmb_in_record[set * n + i].path = f->path;
+            bmb_in_record[set * n + i].sha256 = f->sha256;
+            bmb_in_record[set * n + i].rows = f->rows;
+            bmb_in_record[set * n + i].cols = f->cols;
+            bmb_in_record[set * n + i].type = bmb_in_type(f);
+        }
+        if (total == ULLONG_MAX || (memory != 0 && total > memory / 2)) {
+            snprintf(msg, sizeof(msg),
+                     "--input, set %zu: its files' values take %.3g GB as doubles, more than half "
+                     "this machine's memory (%.3g GB), which the routine's operands need as well.",
+                     set, (double) total / 1e9, (double) memory / 1e9);
+            bmb_log_error(msg);
+            return -1;
+        }
+        for (code = BMB_DIM_1; code <= BMB_DIM_3; code++) {
+            const int need = code == BMB_DIM_1 || (code == BMB_DIM_2 && bench->dim2_label != NULL && !band)
+                             || (code == BMB_DIM_3 && bench->dim3_label != NULL);
+
+            if (need && dims[code] == 0) {
+                bmb_in_names_of(bench, code, names, sizeof(names));
+                snprintf(msg, sizeof(msg), "--input, set %zu: no file gives %s's %s: give %s.", set,
+                         bench->routine_name, bmb_in_label(bench, code), names);
+                bmb_log_error(msg);
+                return -1;
+            }
+            if (dims[code] + opts->ld_pad > (size_t) INT_MAX) {
+                snprintf(msg, sizeof(msg), "--input, set %zu: %s %zu%s is past what the BLAS's int holds.",
+                         set, bmb_in_label(bench, code), dims[code], opts->ld_pad != 0 ? ", with --ld-pad," : "");
+                bmb_log_error(msg);
+                return -1;
+            }
+        }
+        /* The values, read once now: a band matrix's K, and every file
+         * known to be readable before the first point. */
+        for (i = 0; i < n; i++) {
+            const bmb_operand_spec_t *s = bmb_in_spec(bench, bmb_in_names[i]);
+            double *v = bmb_in_load(set, i);
+
+            if (v == NULL) {
+                return -1;
+            }
+            if (s->shape != BMB_SHAPE_FULL) {
+                dims[BMB_DIM_2] = bmb_in_band(v, dims[BMB_DIM_1], bench->operands_complex ? 2 : 1, s->shape);
+            }
+            free(v);
+        }
+        for (i = 0; i < n; i++) {
+            const bmb_input_file_t *f = &bmb_in_files[set * n + i];
+
+            if (f->npy && f->bytes > bench->operand_bytes) {
+                snprintf(msg, sizeof(msg), "--input %s: %s's %s values are rounded to the routine's %s.",
+                         bmb_in_names[i], f->path, bmb_in_type(f),
+                         bench->operand_bytes == 2 ? "bfloat16" : "single precision");
+                bmb_log_warning(msg);
+            }
+        }
+    }
+    return 0;
+}
+
+/* Every set, a point each, at this thread count. */
+static int bmb_in_sweep(const bmb_benchmark_t *bench, const bmb_options_t *opts,
+                        unsigned int thread_count, bmb_result_set_t *rs)
+{
+    double *values[BMB_MAX_INPUTS];
+    size_t set, i;
+    int status = 0;
+
+    for (set = 0; set < bmb_in_sets; set++) {
+        const size_t *dims = bmb_in_dims[set];
+        int r = 0;
+
+        for (i = 0; i < bmb_in_count; i++) {
+            values[i] = r == 0 ? bmb_in_load(set, i) : NULL;
+            bmb_in_values[i] = values[i];
+            if (values[i] == NULL) {
+                r = -1;
+            }
+        }
+        if (r == 0) {
+            bmb_in_set = set;
+            bmb_dim3 = bench->dim3_label != NULL ? dims[BMB_DIM_3] : 0;
+            r = bmb_record(bench, opts, thread_count, dims[BMB_DIM_1],
+                           bench->dim2_label != NULL ? dims[BMB_DIM_2] : 0, rs);
+            bmb_dim3 = 0;
+        }
+        for (i = 0; i < bmb_in_count; i++) {
+            free(values[i]);
+            bmb_in_values[i] = NULL;
+        }
+        if (r == -2) {
+            return -2;
+        }
+        if (r != 0) {
+            status = -1;
+        }
+    }
+    return status;
+}
+
 int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
 {
     bmb_options_t opts;
@@ -1083,6 +1517,11 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
         bmb_options_free(&opts);
         return EXIT_FAILURE;
     }
+    if (opts.input_count != 0 && bmb_in_check(bench, &opts) != 0) {
+        bmb_in_free();
+        bmb_options_free(&opts);
+        return EXIT_FAILURE;
+    }
     if (opts.cache_cold) {
         /* Without the size of what to push the operands out of, or of the
          * operands, a cold run would be a guess: refused, not guessed. */
@@ -1111,10 +1550,14 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
 
     bmb_result_set_init(&rs, bench->routine_name, bench->dim1_label, bench->dim2_label,
                         opts.statistics, bench->flops != NULL, bench->bytes != NULL);
-    if (bench->dim3_label != NULL && opts.matrix_dim3_set) {
+    /* K apart: -K's, or the files'. */
+    if (bench->dim3_label != NULL && (opts.matrix_dim3_set || opts.input_count != 0)) {
         rs.dim1_label = bench->dim1_label_dim3;
         rs.dim3_label = bench->dim3_label;
     }
+    rs.inputs = bmb_in_record;
+    rs.input_count = bmb_in_count;
+    rs.input_sets = bmb_in_sets;
     rs.args = bench->args;
     memcpy(rs.trans, bmb_trans, sizeof(rs.trans));
     if (!(bench->args & BMB_ARG_TRANS2)) {
@@ -1169,6 +1612,7 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
                 /* An instance's rows went to the calling process, which
                  * prints and saves them. */
                 bmb_result_set_free(&rs);
+                bmb_in_free();
                 bmb_options_free(&opts);
                 return bmb_star_exit_code(r);
             }
@@ -1195,6 +1639,7 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
     }
 
     bmb_result_set_free(&rs);
+    bmb_in_free();
     bmb_options_free(&opts);
 
     return status;

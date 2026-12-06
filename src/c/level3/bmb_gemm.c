@@ -155,8 +155,8 @@ static void *setup(size_t dim1, size_t dim2, unsigned int thread_count)
     }
 
     for (i = 0; i < count; i++) {
-        bmb_fill(ctx->a + BMB_PARTS * i * ctx->sa, ctx->sa, i, 31 + i);
-        bmb_fill(ctx->b + BMB_PARTS * i * ctx->sb, ctx->sb, 7 + i, 53 + i);
+        bmb_operand("A", ctx->a + BMB_PARTS * i * ctx->sa, ra, ca, lda, col, i, 31 + i);
+        bmb_operand("B", ctx->b + BMB_PARTS * i * ctx->sb, rb, cb, ldb, col, 7 + i, 53 + i);
     }
     for (i = 0; i < BMB_PARTS * count * ctx->sc; i++) {
         ctx->c[i] = BMB_R(0.0);
@@ -302,11 +302,19 @@ static int verify(void *vctx, char *msg, size_t size)
     return !ok;
 }
 
+/* --input (#336): A, M x K, or K x M with --trans T or C, and B, K x N, or N x K. */
+static const bmb_operand_spec_t operands[] = {
+    {"A", BMB_DIM_1, BMB_DIM_3, BMB_WHEN_TRANS_A, BMB_DIM_3, BMB_DIM_1, BMB_SHAPE_FULL},
+    {"B", BMB_DIM_3, BMB_DIM_2, BMB_WHEN_TRANS_B, BMB_DIM_2, BMB_DIM_3, BMB_SHAPE_FULL},
+    {NULL, 0, 0, 0, 0, 0, 0}
+};
+
 int main(int argc, char *argv[])
 {
     bmb_benchmark_t bench = {0};
 
     bench.routine_name = BMB_ROUTINE(gemm);
+    BMB_OPERANDS(bench, operands);
     bench.dim1_label = "Matrix dim1 (M=K)";
     bench.dim2_label = "Matrix dim2 (N)";
     bench.dim3_label = "Matrix dim3 (K)";
