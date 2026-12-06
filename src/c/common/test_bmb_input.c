@@ -243,6 +243,41 @@ static void test_mtx(void)
         check(v != NULL && f.rows == 1 && f.cols == 2 && same(v, want, 2), ".mtx with CRLF line ends: read");
         free(v);
     }
+    /* Each part of each condition of the header's reading. */
+    write_text("in-tab.mtx", "%%MatrixMarket matrix array real general\n1\t2\n3 4");
+    {
+        const double want[2] = {3, 4};
+
+        msg[0] = '\0';
+        v = load("in-tab.mtx", &f, msg, sizeof(msg));
+        check(v != NULL && f.rows == 1 && f.cols == 2 && same(v, want, 2),
+              ".mtx: sizes split by a tab, the last value with no line end after it");
+        free(v);
+    }
+    write_text("in-eof.mtx", "%%MatrixMarket matrix array real general\n1 1");
+    refused("in-eof.mtx", "fewer values than its sizes say", "sizes on a last line with no end, and no value, refused");
+    {
+        static const char nul[] = "\0%%MatrixMarket matrix array real general\n1 1\n1\n";
+
+        write_file("in-nul.mtx", nul, sizeof(nul) - 1);
+    }
+    refused("in-nul.mtx", "is not a Matrix Market file", "a first line that starts with a NUL byte refused");
+    write_text("in-four.mtx", "%%MatrixMarket matrix array real\n1 1\n1\n");
+    refused("in-four.mtx", "is not a Matrix Market file", "a banner of four words refused");
+    write_text("in-vector.mtx", "%%MatrixMarket vector array real general\n1 1\n1\n");
+    refused("in-vector.mtx", "is not a Matrix Market file", "an object other than matrix refused");
+    write_text("in-longer.mtx", "%%MatrixMarket matrixx array real general\n1 1\n1\n");
+    refused("in-longer.mtx", "is not a Matrix Market file", "a word longer than the one expected refused");
+    write_text("in-symm.mtx", "%%MatrixMarket matrix array real triangular\n1 1\n1\n");
+    refused("in-symm.mtx", "symmetry triangular", "a symmetry not read refused");
+    write_text("in-comma.mtx", "%%MatrixMarket matrix array real general\n1,1\n1\n");
+    refused("in-comma.mtx", "two numbers from 1 to", "sizes split by a comma refused");
+    write_text("in-cols.mtx", "%%MatrixMarket matrix array real general\n1 x\n1\n");
+    refused("in-cols.mtx", "two numbers from 1 to", "columns that are not a number refused");
+    write_text("in-third.mtx", "%%MatrixMarket matrix array real general\n1 1 1\n1\n");
+    refused("in-third.mtx", "two numbers from 1 to", "a third size refused");
+    write_text("in-letter.mtx", "%%MatrixMarket matrix array real general\n1 1\nx\n");
+    refused("in-letter.mtx", "not a finite number: x", "a value that is no number at all refused");
     write_text("x", "1\n");
     refused("x", "neither .mtx (Matrix Market) nor .npy (NumPy)", "a name shorter than its extension refused");
 }
@@ -405,6 +440,44 @@ static void test_npy(void)
         write_file("in-wide.npy", wide, sizeof(wide));
         refused("in-wide.npy", "longer than 4095 bytes", "a header of 5000 bytes refused");
     }
+    {
+        const double one[1] = {7};
+        const double data[2] = {1, 2};
+
+        le64(bytes, one, 1);
+        write_npy("in-v3.npy", 3, "{'descr': '<f8', 'fortran_order': False, 'shape': (1,), }", bytes, 8);
+        v = load("in-v3.npy", &f, msg, sizeof(msg));
+        check(v != NULL && f.rows == 1 && same(v, one, 1), ".npy version 3: read as version 2");
+        free(v);
+        write_npy("in-paren.npy", 1, "{'descr': '<f8', 'fortran_order': False, 'shape': (1), }", bytes, 8);
+        v = load("in-paren.npy", &f, msg, sizeof(msg));
+        check(v != NULL && f.rows == 1 && f.vector, ".npy shape (1), no comma: a vector");
+        free(v);
+        le64(bytes, data, 2);
+        write_npy("in-two.npy", 1, "{'descr': '<f8', 'fortran_order': False, 'shape': (1, 2,), }", bytes, 16);
+        v = load("in-two.npy", &f, msg, sizeof(msg));
+        check(v != NULL && f.rows == 1 && f.cols == 2 && same(v, data, 2), ".npy shape (1, 2,): a trailing comma");
+        free(v);
+    }
+    write_npy("in-nodescr.npy", 1, "{'fortran_order': False, 'shape': (1,), }", bytes, 8);
+    refused("in-nodescr.npy", "not float32, float64", "a header without descr refused");
+    write_npy("in-fo.npy", 1, "{'descr': '<f8', 'fortran_order': 0, 'shape': (1,), }", bytes, 8);
+    refused("in-fo.npy", "has no fortran_order", "a fortran_order neither True nor False refused");
+    write_npy("in-noshape.npy", 1, "{'descr': '<f8', 'fortran_order': False, }", bytes, 8);
+    refused("in-noshape.npy", "has no shape", "a header without shape refused");
+    write_npy("in-int.npy", 1, "{'descr': '<f8', 'fortran_order': False, 'shape': 1, }", bytes, 8);
+    refused("in-int.npy", "has no shape", "a shape that is not a tuple refused");
+    write_npy("in-xcol.npy", 1, "{'descr': '<f8', 'fortran_order': False, 'shape': (1, x), }", bytes, 8);
+    refused("in-xcol.npy", "a shape of one or two sizes", "a second size that is not a number refused");
+    write_npy("in-open.npy", 1, "{'descr': '<f8', 'fortran_order': False, 'shape': (1, 1 }", bytes, 8);
+    refused("in-open.npy", "a shape of one or two sizes", "a shape never closed refused");
+    {
+        /* A version 1 header said to be 100 bytes, in a file of 20. */
+        static const unsigned char cut[20] = {0x93, 'N', 'U', 'M', 'P', 'Y', 1, 0, 100, 0, '{'};
+
+        write_file("in-hcut.npy", cut, sizeof(cut));
+        refused("in-hcut.npy", "its NumPy header is cut short", "a header shorter than its length says refused");
+    }
     write_text("in-junk.npy", "not numpy at all");
     refused("in-junk.npy", "is not a NumPy file", "a file that does not start as a .npy refused");
 }
@@ -441,7 +514,10 @@ int main(void)
         "in-word.mtx", "in-c.npy", "in-f.npy", "in-short.npy", "in-3d.npy", "in-be.npy", "in-i8.npy",
         "in-0.npy", "in-vec.npy", "in-z.npy", "in-nan.npy", "in-junk.npy", "in-fmt.mtx", "in-wide.mtx",
         "in-num.mtx", "in-crlf.mtx", "x", "in-c8.npy", "in-nofo.npy", "in-colon.npy", "in-huge.npy", "in-v2.npy",
-        "in-v4.npy", "in-wide.npy", "in-gone.npy", "in-cut.npy"
+        "in-v4.npy", "in-wide.npy", "in-gone.npy", "in-cut.npy", "in-tab.mtx", "in-eof.mtx", "in-nul.mtx",
+        "in-four.mtx", "in-vector.mtx", "in-longer.mtx", "in-symm.mtx", "in-comma.mtx", "in-cols.mtx",
+        "in-third.mtx", "in-letter.mtx", "in-v3.npy", "in-paren.npy", "in-two.npy", "in-nodescr.npy", "in-fo.npy",
+        "in-noshape.npy", "in-int.npy", "in-xcol.npy", "in-open.npy", "in-hcut.npy"
     };
     size_t i;
 

@@ -732,6 +732,7 @@ int main(void)
             {"--input", "A=a.mtx", "-m", "8", BMB_OPTIONS_ERROR, 0, 0, "-m with --input is refused"},
             {"-v", "8", "--input", "X=x.mtx", BMB_OPTIONS_ERROR, 0, 0, "-v with --input is refused"},
             {"--input", "A=a.mtx", "-K", "8", BMB_OPTIONS_ERROR, 0, 0, "-K with --input is refused"},
+            {"--input", "A=a.mtx", "-M", "8", BMB_OPTIONS_ERROR, 0, 0, "-M with --input is refused"},
             {"--input", "A=a.mtx", "--batch-count", "2", BMB_OPTIONS_ERROR, 0, 0,
              "--batch-count 2 with --input is refused"},
             {"--input", "A=a.mtx", "--batch-count", "1", BMB_OPTIONS_OK, 1, 1, "--batch-count 1 with it is not"},

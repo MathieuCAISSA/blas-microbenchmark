@@ -299,7 +299,7 @@ static int bmb_probe_npy(FILE *in, bmb_input_file_t *f, char *msg, size_t size)
 
     /* As many bytes of values as the shape says, no more, no less. */
     values = bmb_input_doubles(f);
-    if (values == 0 || values > (size_t) -1 / (size_t) f->bytes) {
+    if (values == 0 || values > (size_t) -1 / (size_t) f->bytes) { /* GCOVR_EXCL_BR_LINE: values is 0 only on a 32-bit size_t */
         snprintf(msg, size, "%s: a shape too large for this machine's sizes", f->path);
         return -1;
     }
