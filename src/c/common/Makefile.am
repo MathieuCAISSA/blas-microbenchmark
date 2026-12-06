@@ -151,6 +151,7 @@ FUZZ_CORPUS = \
 	fuzz/bmb_options/counts \
 	fuzz/bmb_options/fill \
 	fuzz/bmb_options/input \
+	fuzz/bmb_options/input-nine \
 	fuzz/bmb_options/gemm-k \
 	fuzz/bmb_options/grid \
 	fuzz/bmb_options/help \
