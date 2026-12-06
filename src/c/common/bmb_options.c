@@ -635,7 +635,7 @@ static int bmb_parse_input(const char *arg, bmb_options_t *opts)
     }
     in->list = strdup(eq + 1);
     in->files = malloc(count * sizeof(*in->files));
-    if (in->list == NULL || in->files == NULL) {
+    if (in->list == NULL || in->files == NULL) { /* GCOVR_EXCL_BR_LINE: strdup's allocation is the C library's, which bmb_failalloc leaves alone */
         free(in->list);
         free((void *) in->files);
         bmb_log_error("Out of memory while reading --input.");

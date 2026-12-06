@@ -140,7 +140,7 @@ gcovr --root .. src --exclude '.*/(test|fuzz)_[^/]*$' --html-details cov.html --
 
 `cov.html` shows each file line by line. There is no threshold: read it
 for paths no test takes, then decide whether one should. A line no test
-can reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, on glibc
+can reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, on glibc
 Linux) is excluded where it is, with gcovr's marker and its
 reason (`/* GCOVR_EXCL_BR_LINE: uname() cannot fail ... */`; see
 [doc/dev/ci.md](doc/dev/ci.md#coverage)); one nobody wrote a test for gets

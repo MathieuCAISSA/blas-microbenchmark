@@ -1091,7 +1091,7 @@ static const bmb_operand_spec_t *bmb_in_spec(const bmb_benchmark_t *bench, const
 {
     const bmb_operand_spec_t *s;
 
-    for (s = bench->operands; s != NULL && s->name != NULL; s++) {
+    for (s = bench->operands; s->name != NULL; s++) {
         if (strcmp(s->name, name) == 0) {
             return s;
         }
@@ -1156,14 +1156,14 @@ static void bmb_in_names_of(const bmb_benchmark_t *bench, int code, char *buf, s
             if (last != NULL) {
                 used += (size_t) snprintf(buf + used, size - used, "%s%s", used != 0 ? ", " : "",
                                           last->name);
-                if (used >= size) {
-                    return;
+                if (used >= size) { /* GCOVR_EXCL_BR_LINE: a table of a few names of a letter or two fills under 128 bytes */
+                    return;         /* GCOVR_EXCL_LINE: a table of a few names of a letter or two fills under 128 bytes */
                 }
             }
             last = s;
         }
     }
-    if (last != NULL) {
+    if (last != NULL) { /* GCOVR_EXCL_BR_LINE: every size a routine needs is one of its operands' */
         snprintf(buf + used, size - used, "%s%s", used != 0 ? " or " : "", last->name);
     }
 }
@@ -1199,10 +1199,10 @@ static unsigned long long bmb_in_memory(void)
     char line[256];
     unsigned long long kb = 0;
 
-    if (f == NULL) {
-        return 0; /* GCOVR_EXCL_LINE: Linux always has it */
+    if (f == NULL) { /* GCOVR_EXCL_BR_LINE: Linux always has /proc/meminfo, and MemTotal in it */
+        return 0;    /* GCOVR_EXCL_LINE: Linux always has /proc/meminfo, and MemTotal in it */
     }
-    while (fgets(line, sizeof(line), f) != NULL) {
+    while (fgets(line, sizeof(line), f) != NULL) { /* GCOVR_EXCL_BR_LINE: Linux always has /proc/meminfo, and MemTotal in it */
         if (sscanf(line, "MemTotal: %llu kB", &kb) == 1) {
             break;
         }
@@ -1329,7 +1329,8 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
                 rows = cols;
                 cols = 1;
             }
-            if ((r == BMB_DIM_ONE && rows != 1) || (c == BMB_DIM_ONE && cols != 1)) {
+            /* A vector's rows are a size, its columns 1 (bmb_bench.h). */
+            if (c == BMB_DIM_ONE && cols != 1) {
                 snprintf(msg, sizeof(msg), "--input %s: %s is %zu x %zu, and %s's %s is a vector.",
                          bmb_in_names[i], f->path, f->rows, f->cols, bench->routine_name,
                          bmb_in_names[i]);
@@ -1345,13 +1346,13 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
             if (s->shape != BMB_SHAPE_FULL) {
                 band = 1;
             }
-            if ((r != BMB_DIM_ONE && bmb_in_put(bench, set, dims, from, r, rows, bmb_in_names[i]) != 0)
+            if (bmb_in_put(bench, set, dims, from, r, rows, bmb_in_names[i]) != 0
                 || (c != BMB_DIM_ONE && bmb_in_put(bench, set, dims, from, c, cols, bmb_in_names[i]) != 0)) {
                 return -1;
             }
             /* A file of doubles that size_t cannot count, or that the
              * memory cannot hold with the routine's copy of it. */
-            if (bmb_input_doubles(f) == 0 || bmb_input_doubles(f) > SIZE_MAX / 16) {
+            if (bmb_input_doubles(f) == 0 || bmb_input_doubles(f) > SIZE_MAX / 16) { /* GCOVR_EXCL_BR_LINE: 0 only on a 32-bit size_t; past SIZE_MAX / 16, huge.mtx in test_bmb_input.sh */
                 total = ULLONG_MAX;
             } else if (total != ULLONG_MAX) {
                 total += (unsigned long long) bmb_input_doubles(f) * 8ull;
@@ -1362,14 +1363,6 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
             bmb_in_record[set * n + i].rows = f->rows;
             bmb_in_record[set * n + i].cols = f->cols;
             bmb_in_record[set * n + i].type = bmb_in_type(f);
-        }
-        if (total == ULLONG_MAX || (memory != 0 && total > memory / 2)) {
-            snprintf(msg, sizeof(msg),
-                     "--input, set %zu: its files' values take %.3g GB as doubles, more than half "
-                     "this machine's memory (%.3g GB), which the routine's operands need as well.",
-                     set, (double) total / 1e9, (double) memory / 1e9);
-            bmb_log_error(msg);
-            return -1;
         }
         for (code = BMB_DIM_1; code <= BMB_DIM_3; code++) {
             const int need = code == BMB_DIM_1 || (code == BMB_DIM_2 && bench->dim2_label != NULL && !band)
@@ -1382,12 +1375,30 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
                 bmb_log_error(msg);
                 return -1;
             }
+            /* A file's size is at most INT_MAX: only --ld-pad takes it past. */
             if (dims[code] + opts->ld_pad > (size_t) INT_MAX) {
-                snprintf(msg, sizeof(msg), "--input, set %zu: %s %zu%s is past what the BLAS's int holds.",
-                         set, bmb_in_label(bench, code), dims[code], opts->ld_pad != 0 ? ", with --ld-pad," : "");
+                snprintf(msg, sizeof(msg),
+                         "--input, set %zu: %s %zu, with --ld-pad %u, is past what the BLAS's int holds.", set,
+                         bmb_in_label(bench, code), dims[code], opts->ld_pad);
                 bmb_log_error(msg);
                 return -1;
             }
+        }
+        /* After the sizes: one past the BLAS's int is refused as such, not
+         * as memory a machine may well have. */
+        if (total == ULLONG_MAX) {
+            snprintf(msg, sizeof(msg), "--input, set %zu: its files' values are more doubles than this machine's "
+                     "sizes can count.", set);
+            bmb_log_error(msg);
+            return -1;
+        }
+        if (memory != 0 && total > memory / 2) { /* GCOVR_EXCL_BR_LINE: memory is never 0: Linux always has /proc/meminfo, and MemTotal in it */
+            snprintf(msg, sizeof(msg),
+                     "--input, set %zu: its files' values take %.3g GB as doubles, more than half "
+                     "this machine's memory (%.3g GB), which the routine's operands need as well.",
+                     set, (double) total / 1e9, (double) memory / 1e9);
+            bmb_log_error(msg);
+            return -1;
         }
         /* The values, read once now: a band matrix's K, and every file
          * known to be readable before the first point. */
@@ -1399,7 +1410,7 @@ static int bmb_in_check(const bmb_benchmark_t *bench, const bmb_options_t *opts)
                 return -1;
             }
             if (s->shape != BMB_SHAPE_FULL) {
-                dims[BMB_DIM_2] = bmb_in_band(v, dims[BMB_DIM_1], bench->operands_complex ? 2 : 1, s->shape);
+                dims[BMB_DIM_2] = bmb_in_band(v, dims[BMB_DIM_1], bench->operands_complex ? 2 : 1, s->shape); /* GCOVR_EXCL_BR_LINE: no complex routine has a band operand yet, gbmv and tbsv being real */
             }
             free(v);
         }

@@ -339,6 +339,16 @@ int main(void)
           "a benchmark without a check is refused under --verify, before any call");
     check(bmb_benchmark_main(8, unchecked, &bench) == EXIT_SUCCESS && calls > 0,
           "with -C it runs");
+    /* --input (#336) to a benchmark with no table of operands: refused
+     * before any call, its file never looked at. */
+    {
+        static char input[] = "--input", file[] = "X=none.mtx";
+        char *from_file[] = {prog, x, zero, i, one, c, input, file, NULL};
+
+        calls = 0;
+        check(bmb_benchmark_main(8, from_file, &bench) == EXIT_FAILURE && calls == 0,
+              "--input to a benchmark without operands is refused, before any call");
+    }
 
     /* --cache cold, on the fixture's caches. The stubs' copies are freed
      * by their teardown, so what they record is read before the next
@@ -505,6 +515,25 @@ int main(void)
               "level 3: 2000 by default, square");
         status = bmb_benchmark_main(12, sized_args, &sb);
         check(status == EXIT_SUCCESS && sized_dim1 == 7, "level 3 with -m 7: 7");
+    }
+
+    /* --input's values, set by name (#336): a ninth name is not kept,
+     * the eight before it are, each found again. */
+    {
+        static const char *const names[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I"};
+        static const double vals[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+        size_t n;
+        int kept = 1;
+
+        for (n = 0; n < 9; n++) {
+            bmb_bench_set_input(names[n], &vals[n]);
+        }
+        bmb_bench_set_input("C", &vals[8]);
+        for (n = 0; n < 8; n++) {
+            kept = kept && bmb_bench_input(names[n]) == (n == 2 ? &vals[8] : &vals[n]);
+        }
+        check(kept && bmb_bench_input("I") == NULL,
+              "--input's values by name: eight kept, set again by name, a ninth not kept");
     }
 
     /* The values R's quantile() gives, exactly representable. One sample

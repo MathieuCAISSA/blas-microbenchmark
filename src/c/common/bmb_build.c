@@ -215,6 +215,7 @@ const char *bmb_build_kernels(void)
     static char other[32];
     const int branch = mkl_cbwr_get_auto_branch();
 
+    /* GCOVR_EXCL_START: only the branch the runner's CPU takes, Intel or AMD, which test_bmb_kernels.sh checks */
     switch (branch) {
     case MKL_CBWR_AUTO:
         return "AUTO";
@@ -246,6 +247,7 @@ const char *bmb_build_kernels(void)
         snprintf(other, sizeof(other), "branch %d", branch);
         return other;
     }
+    /* GCOVR_EXCL_STOP */
 }
 #endif
 

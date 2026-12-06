@@ -163,6 +163,26 @@ grep -q "x.npy's float64 values are rounded to the routine's single precision" "
     || fail "sdot: float64 values rounded without a word: $(cat "$T/err")"
 echo "ok   ddot of a float64 and a float32 .npy: 32; float64 into sdot said to be rounded"
 
+# complex64, three zeros: its type in the input line.
+npy c.npy '<c8' '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
+level1/complex/bmb_cdotu -x 0 -w 0 -i 1 --input "X=$T/c.npy" --input "Y=$T/c.npy" >"$T/out" 2>"$T/err" \
+    || fail "cdotu of a complex64 .npy: $(cat "$T/err")"
+grep -q "^# input set 0: X=.*c.npy (3 x 1, complex64, sha256 [0-9a-f]\{64\})" "$T/out" \
+    || fail "cdotu: the complex64 file not described as such: $(grep '^# input' "$T/out")"
+npy z.npy '<c16' '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
+level1/complex16/bmb_zdotu -x 0 -w 0 -i 1 --input "X=$T/z.npy" --input "Y=$T/z.npy" >"$T/out" 2>"$T/err" \
+    || fail "zdotu of a complex128 .npy: $(cat "$T/err")"
+grep -q "^# input set 0: X=.*z.npy (3 x 1, complex128, " "$T/out" \
+    || fail "zdotu: the complex128 file not described as such: $(grep '^# input' "$T/out")"
+echo "ok   a complex64 .npy into cdotu, a complex128 one into zdotu, each said to be so"
+
+# One element: a vector of one, given as a 1 x 1 matrix.
+printf '%%%%MatrixMarket matrix array real general\n1 1\n4\n' >"$T/one.mtx"
+level1/double/bmb_ddot -x 0 -w 0 -i 1 --input "X=$T/one.mtx" --input "Y=$T/one.mtx" >"$T/out" 2>"$T/err" \
+    || fail "ddot of 1 x 1 files: $(cat "$T/err")"
+awk '$1 == 1 && $2 == 1 { ok = 1 } END { exit !ok }' "$T/out" || fail "ddot of 1 x 1 files: not size 1: $(cat "$T/out")"
+echo "ok   a 1 x 1 file, a vector of one"
+
 # Two sets, a point each, their sizes the files'; recorded in the three
 # outputs, each point with its set, each file with its SHA-256.
 level3/double/bmb_dgemm -x 0 -w 0 -i 1 --input "A=$T/m35.mtx,$T/m34.mtx" --input "B=$T/m54.mtx,$T/none.mtx" \
@@ -225,10 +245,27 @@ printf '%%%%MatrixMarket matrix coordinate real general\n3 1 1\n1 1 1\n' >"$T/sp
 refused "sparse matrix" $D --input "X=$T/sparse.mtx"
 printf '%%%%MatrixMarket matrix array real general\n3 1\n1\nnan\n3\n' >"$T/nan.mtx"
 refused "not a finite number: nan" $D --input "X=$T/nan.mtx"
-# Two thousand million squared doubles: no machine's half memory, and
-# not one of them read.
+# Two thousand million squared doubles: more than a 64-bit size counts
+# in bytes, and not one of them read. Then two thousand million times a
+# thousand, 16 TB: no machine's half memory. B after A: a file after one
+# already past counting.
 printf '%%%%MatrixMarket matrix array real general\n2000000000 2000000000\n' >"$T/huge.mtx"
-refused "more than half this machine's memory" level2/double/bmb_dgemv --input "A=$T/huge.mtx"
+refused "more doubles than this machine's sizes can count" level2/double/bmb_dgemv --input "A=$T/huge.mtx"
+printf '%%%%MatrixMarket matrix array real general\n2000000000 1\n' >"$T/tall2.mtx"
+refused "more doubles than this machine's sizes can count" level3/double/bmb_dgemm --input "A=$T/huge.mtx" \
+    --input "B=$T/tall2.mtx"
+printf '%%%%MatrixMarket matrix array real general\n2000000000 1000\n' >"$T/wide.mtx"
+refused "more than half this machine's memory" level2/double/bmb_dgemv --input "A=$T/wide.mtx"
+refused "zdotu takes complex ones" level1/complex16/bmb_zdotu --input "X=$T/v5.mtx"
+refused "no file gives dgemm's Matrix dim1 (M): give A" level3/double/bmb_dgemm --input "B=$T/m54.mtx"
+refused "A's file makes Matrix dim3 (K) 5, and B's 4" level3/double/bmb_dgemm --input "A=$T/m35.mtx" \
+    --input "B=$T/m45.mtx"
+refused "no file gives dgbmv's Matrix dim2 (K): give A" level2/double/bmb_dgbmv --input "X=$T/v5.mtx"
+# M at INT_MAX, padded by one: past the BLAS's int, said so before the
+# memory it would take.
+printf '%%%%MatrixMarket matrix array real general\n2147483647 1\n' >"$T/tall.mtx"
+refused "2147483647, with --ld-pad 1, is past what the BLAS's int holds" level2/double/bmb_dgemv --ld-pad 1 \
+    --input "A=$T/tall.mtx"
 echo "ok   every refusal before anything is measured"
 
 rm -rf "$T"

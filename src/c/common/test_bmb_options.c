@@ -732,6 +732,7 @@ int main(void)
             {"--input", "A=a.mtx", "-m", "8", BMB_OPTIONS_ERROR, 0, 0, "-m with --input is refused"},
             {"-v", "8", "--input", "X=x.mtx", BMB_OPTIONS_ERROR, 0, 0, "-v with --input is refused"},
             {"--input", "A=a.mtx", "-K", "8", BMB_OPTIONS_ERROR, 0, 0, "-K with --input is refused"},
+            {"--input", "A=a.mtx", "-M", "8", BMB_OPTIONS_ERROR, 0, 0, "-M with --input is refused"},
             {"--input", "A=a.mtx", "--batch-count", "2", BMB_OPTIONS_ERROR, 0, 0,
              "--batch-count 2 with --input is refused"},
             {"--input", "A=a.mtx", "--batch-count", "1", BMB_OPTIONS_OK, 1, 1, "--batch-count 1 with it is not"},
@@ -768,6 +769,25 @@ int main(void)
         } else {
             ok("bmb_options_free frees --input's operands");
         }
+    }
+
+    /* One file a point: 257 files are more points than a sweep may have. */
+    {
+        bmb_options_t opts;
+        char list[2 + 257 * 2];
+        size_t k;
+
+        memcpy(list, "A=", 2);
+        for (k = 0; k < 257; k++) {
+            list[2 + 2 * k] = 'f';
+            list[3 + 2 * k] = k == 256 ? '\0' : ',';
+        }
+        if (parse_args(&opts, "--input", list, ARGS_END) != BMB_OPTIONS_ERROR || opts.input_count != 0) {
+            fail("--input A= of 257 files", "not refused");
+        } else {
+            ok("--input of 257 files refused, one past the 256 points of a sweep");
+        }
+        bmb_options_free(&opts);
     }
 
     /* A ninth --input is refused before its name is stored: the next slot

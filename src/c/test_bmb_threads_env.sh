@@ -193,7 +193,9 @@ if defined HAVE_MKL_DOMAIN_SET_NUM_THREADS; then
     expect 1 "" "MKL_DOMAIN_NUM_THREADS=MKL_DOMAIN_BLAS=4"
     warned "MKL_DOMAIN_NUM_THREADS is ignored for BLAS"
     expect 2 "-t 2" "MKL_DOMAIN_NUM_THREADS=MKL_DOMAIN_BLAS=4"
-    ok "MKL_DOMAIN_NUM_THREADS is overridden, with a warning"
+    expect 1 "" "MKL_DOMAIN_NUM_THREADS="
+    quiet "MKL_DOMAIN_NUM_THREADS set empty"
+    ok "MKL_DOMAIN_NUM_THREADS is overridden, with a warning; set empty, nothing said"
 fi
 
 rm -rf "$T"

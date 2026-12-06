@@ -111,7 +111,7 @@ it comes from in brackets.
   optional field: `blas` is absent under Netlib, NVPL and ArmPL (#9's
   render test rewrote a line that was not there).
 - [ ] A coverage exclusion (`GCOVR_EXCL_*`) is for a line no test can
-  reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, on glibc
+  reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, on glibc
   Linux), and its reason says why; one nobody wrote a test for
   gets the test ([coverage](../doc/dev/ci.md#coverage)).
 - [ ] A moved file is looked for under every form of its path, including
