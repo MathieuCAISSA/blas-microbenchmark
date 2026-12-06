@@ -150,9 +150,10 @@ The `coverage` job builds at `-O0` with `--coverage`, runs `make check`,
 and reports with `gcovr` which lines and branches of the C code the tests
 reached, the tests' own files left out (`test_*`, and the fuzz targets'
 `fuzz_*`). It does so once per backend Ubuntu packages, OpenBLAS, Netlib
-and BLIS: code that only runs under one of them (a library with no
-version string, a single-threaded one, Netlib's CBLAS layer) counts
-where it runs, and lines inside another backend's `#if` are not compiled,
+and BLIS, and once with oneMKL, the only one with a bf16 GEMM, which
+`sbgemm` needs (#355): code that only runs under one of them (a library
+with no version string, a single-threaded one, Netlib's CBLAS layer, an
+extension the others lack) counts where it runs, and lines inside another backend's `#if` are not compiled,
 so not counted (#132). Inline functions from headers that are not the
 project's are not instrumented (`-fprofile-exclude-files`): BLIS's
 `blis.h` points them, through `#line`, at its own build tree, where
@@ -161,7 +162,7 @@ line-by-line HTML report, an lcov file and a Cobertura one are in the
 `coverage-<backend>` artifact. AGENTS.md gives the same commands for a local run.
 The Cobertura file goes to [Codecov](https://codecov.io/gh/MathieuCAISSA/blas-microbenchmark),
 which draws the README's coverage badge and the history of the figure,
-merging the three reports of a commit (each flagged with its backend):
+merging the four reports of a commit (each flagged with its backend):
 uploaded with the job's OIDC token, so no secret is stored, and without
 failing the job when Codecov is down. `.github/codecov.yml` keeps its
 statuses informational and its pull request comments off. Codecov's
@@ -175,13 +176,13 @@ on bestpractices.dev; each points at the file here that meets it, so a
 change that moves one of those files (`CONTRIBUTING.md`,
 `.github/SECURITY.md`, `REVIEWS.md`) updates the answers there.
 
-What no coverage job's library has goes uncounted there: `sbgemm` (no
-bf16 GEMM in OpenBLAS's Ubuntu package, BLIS or Netlib), which the `mkl`
-and `armpl` jobs run and verify without measuring coverage; and the
-paths only another build takes, excluded where they are with their
-reason (the ILP64 line, a library that changes gemmt's A or B, an
-instance under `--star` failing its setup alone), read at each release
-(#326).
+What no coverage job's build takes goes uncounted there: the paths
+only another build takes, excluded where they are with their reason
+(the ILP64 line, a library that changes gemmt's A or B, an instance
+under `--star` failing its setup alone, a 32-bit `size_t`), read at
+each release (#326). `sbgemm` was among them from 1.10.0 (#322), when
+no coverage job's library had a bf16 GEMM; the `mkl` leg counts it
+since 1.11.0 (#355), and checks that `configure` found it.
 
 There is no threshold, on purpose: a number to keep above invites tests
 written for the number. The report is for finding paths no test takes.
@@ -201,7 +202,7 @@ moves with the second).
 backend Ubuntu packages (#132), dead code removed (#133), tests for every
 path a test could take (#131, #134, #146), which found three
 descriptions cut short. What is left cannot run in the coverage jobs'
-builds (OpenBLAS, Netlib and BLIS, on glibc Linux), and is marked where it
+builds (OpenBLAS, Netlib, BLIS and oneMKL, on glibc Linux), and is marked where it
 is with gcovr's `GCOVR_EXCL_LINE`, `GCOVR_EXCL_BR_LINE` or
 `GCOVR_EXCL_START`/`STOP`, and the reason after a colon, such as:
 `uname()` or `clock_gettime(CLOCK_MONOTONIC)` failing, a call shorter

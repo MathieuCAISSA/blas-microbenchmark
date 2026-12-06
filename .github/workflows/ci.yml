@@ -719,10 +719,11 @@ jobs:
   # and a Cobertura file are in the coverage-<backend> artifact. The
   # Cobertura one goes to Codecov, for the README's badge, authenticated by the job's OIDC token rather
   # than a stored secret; Codecov being down does not fail the job. Once
-  # per backend Ubuntu packages, each uploaded with its own flag: code that
-  # only runs under one (a library with no version string, a
-  # single-threaded one) counts where it runs, and Codecov merges the
-  # reports of a commit.
+  # per backend Ubuntu packages, and once with oneMKL, the one with a bf16
+  # GEMM (sbgemm, #355), each uploaded with its own flag: code that only
+  # runs under one (a library with no version string, a single-threaded
+  # one, an extension the others lack) counts where it runs, and Codecov
+  # merges the reports of a commit.
   coverage:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
@@ -730,7 +731,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [openblas, netlib, blis]
+        backend: [openblas, netlib, blis, mkl]
     permissions:
       contents: read
       id-token: write   # Codecov's upload, authenticated by OIDC
@@ -747,8 +748,13 @@ jobs:
             openblas) package=libopenblas-dev ;;
             netlib) package=libblas-dev ;;
             blis) package=libblis-openmp-dev ;;
+            mkl) package= ;;
           esac
-          sudo apt-get install -y autoconf automake libtool "$package" pkg-config gcovr
+          # shellcheck disable=SC2086 # no package for mkl, on purpose
+          sudo apt-get install -y autoconf automake libtool $package pkg-config gcovr
+          if [ "$BACKEND" = mkl ]; then
+            .github/scripts/install-oneapi-mkl.sh
+          fi
 
       - name: autoreconf
         run: ./autogen.sh
@@ -757,13 +763,18 @@ jobs:
       # (1.1, Ubuntu 26.04) keeps #line directives to its own build tree
       # (./frame/include/...): its inline functions, not this project's
       # code, are not instrumented, or gcovr finds no directory where
-      # those sources exist and stops (#349).
+      # those sources exist and stops (#349). sbgemm runs in the mkl leg or
+      # in none: a probe that missed oneMKL's bf16 GEMM would leave it
+      # uncounted, the job green.
       - name: configure
         run: |
           mkdir -p build
           cd build
           ../configure --with-blas-backend="$BACKEND" --enable-werror \
             CFLAGS="-O0 -g --coverage -fprofile-exclude-files=frame/include/" LDFLAGS="--coverage"
+          if [ "$BACKEND" = mkl ]; then
+            grep -q '^#define HAVE_CBLAS_SBGEMM 1$' config.h
+          fi
 
       - name: make
         run: make -C build -j"$(nproc)"
