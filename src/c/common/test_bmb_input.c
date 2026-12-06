@@ -186,6 +186,15 @@ static void test_mtx(void)
               ".mtx complex general: pairs");
     }
     free(v);
+}
+
+/* What a Matrix Market file is refused for, each with the message that
+ * says why; and line ends of Windows, read. */
+static void test_mtx_refused(void)
+{
+    bmb_input_file_t f;
+    char msg[512];
+    double *v;
 
     write_text("in.txt", "1\n");
     refused("in.txt", "neither .mtx (Matrix Market) nor .npy (NumPy)", "another extension refused");
@@ -243,7 +252,16 @@ static void test_mtx(void)
         check(v != NULL && f.rows == 1 && f.cols == 2 && same(v, want, 2), ".mtx with CRLF line ends: read");
         free(v);
     }
-    /* Each part of each condition of the header's reading. */
+}
+
+/* Each part of each condition of the header's reading taken both ways
+ * (#355): what is read, what is refused. */
+static void test_mtx_header(void)
+{
+    bmb_input_file_t f;
+    char msg[512];
+    double *v;
+
     write_text("in-tab.mtx", "%%MatrixMarket matrix array real general\n1\t2\n3 4");
     {
         const double want[2] = {3, 4};
@@ -523,6 +541,8 @@ int main(void)
 
     test_sha256();
     test_mtx();
+    test_mtx_refused();
+    test_mtx_header();
     test_npy();
     test_changed();
     for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
