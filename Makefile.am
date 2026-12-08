@@ -20,7 +20,7 @@ dist_skillsresults_DATA = skills/blas-results/SKILL.md
 EXTRA_DIST = README.md AGENTS.md LICENSE autogen.sh \
 	CHANGELOG.md CONTRIBUTING.md \
 	.github/CODE_OF_CONDUCT.md .github/SECURITY.md .github/REVIEWS.md \
-	CITATION.cff .editorconfig \
+	CITATION.cff .editorconfig ruff.toml \
 	doc/dev/benchmarks.md doc/dev/backends.md doc/dev/report.md \
 	doc/dev/documentation.md doc/dev/ci.md doc/dev/release.md doc/dev/packaging.md \
 	$(TESTS)
@@ -30,3 +30,15 @@ TESTS = tests/test_release_files.sh tests/test_editorconfig.sh \
 	tests/test_coverage_exclusions.sh tests/test_routines.sh \
 	tests/test_spack_repo_index.sh tests/test_plugin.sh
 AM_TESTS_ENVIRONMENT = PACKAGE_VERSION='$(PACKAGE_VERSION)'; export PACKAGE_VERSION;
+
+# make lint (#374): the linters CI runs, run here before a push. From a
+# git checkout only: the files linted are git's, and the tarball has no
+# .github. A linter not installed is skipped with how to get it;
+# BMB_LINT_STRICT=1 makes that fail, as in CI.
+lint:
+	@if test -d '$(top_srcdir)/.git' && test -f '$(top_srcdir)/.github/scripts/lint.sh'; then \
+	  cd '$(top_srcdir)' && $(SHELL) .github/scripts/lint.sh '$(abs_top_builddir)'; \
+	else \
+	  echo 'make lint: run it from a git checkout of the sources'; exit 1; \
+	fi
+.PHONY: lint

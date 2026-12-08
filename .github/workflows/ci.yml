@@ -1371,7 +1371,7 @@ jobs:
         run: |
           reframe -c packaging/reframe/blas_microbenchmark.py -n bmb_run -l > list.txt
           sed -n 's/^- bmb_run %routine=\([a-z0-9]*\) .*/\1/p' list.txt | sort > reframe.txt
-          ls inst/libexec/blas-microbenchmark/level*/ | sed -n 's/^bmb_//p' | sort > installed.txt
+          for f in inst/libexec/blas-microbenchmark/level*/bmb_*; do echo "${f##*/bmb_}"; done | sort > installed.txt
           diff reframe.txt installed.txt
           test "$(wc -l < reframe.txt)" -eq "$(grep -c '^[a-z]' src/c/routines.txt)"
 
@@ -1526,7 +1526,7 @@ jobs:
             # /opt/intel/oneapi/mkl/<major.minor> is the layout Spack expects
             # of a oneAPI prefix since 2024. threads=openmp requires a
             # compiler, so the external names the runner's default gcc.
-            v=$(ls /opt/intel/oneapi/mkl | grep '^[0-9]' | sort -V | tail -1)
+            v=$(for d in /opt/intel/oneapi/mkl/[0-9]*; do echo "${d##*/}"; done | sort -V | tail -1)
             # In the cache's key: installs built against another MKL
             # external would still be tested, and find it gone (#139).
             echo "MKL_VERSION=-$v" >> "$GITHUB_ENV"
