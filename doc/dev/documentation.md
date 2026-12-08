@@ -95,7 +95,7 @@ shows on its left; each page has its own table of contents on the right,
 and links to the pages before and after it in the menu):
 
 - **The guides**, `man/site/*.html` (#115): Install, Your first
-  benchmarks, What BLAS is, Compare libraries, The BLAS libraries, On an
+  benchmarks, What BLAS is, Compare libraries, The BLAS libraries, Kokkos Kernels, On an
   HPC cluster, ReFrame tests, With an AI agent. They are written for the site, as fragments of HTML
   whose first lines give the title and description (`<!-- title: … -->`,
   `<!-- description: … -->`), with `<h2 id>` and `<h3 id>` headings and

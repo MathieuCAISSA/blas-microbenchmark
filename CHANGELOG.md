@@ -33,6 +33,10 @@ releases with the same major version can be compared and read by the same
   some calls back (zher with a row-major matrix). `bmb_report` keeps the
   paths apart, as series and as histories, named after them.
 
+- A guide to Kokkos Kernels on the site (#381): what is measured, its
+  own kernels or the BLAS its TPL hands the calls to, how to build each,
+  and how to compare them with the library alone.
+
 ### Changed
 - Bugs are reported to mathieu.caissa@asplus.fr (#377), the address
   `configure --help` gives.

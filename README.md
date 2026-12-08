@@ -283,8 +283,11 @@ Fedora packages it; Debian and Ubuntu do not.
 Kokkos Kernels (5.x) runs its BLAS, `KokkosBlas`, on the CPU through
 OpenMP, with the threads `-t` gives, or Serial, on one; point `configure` at it
 with `KokkosKernels_ROOT=… Kokkos_ROOT=…`. The routines it does not
-have yet skip (exit 77); `--version` says which execution space and
-versions were used.
+have skip (exit 77); `--version` says which execution space and
+versions were used. Built with a TPL, it hands its calls to that BLAS,
+and each result says which ran (`# path: native` or `via OpenBLAS …`):
+the guide [Kokkos Kernels](https://mathieucaissa.github.io/blas-microbenchmark/kokkos.html)
+explains the two, how to build each and how to compare them.
 
 `--enable-ilp64` builds against OpenBLAS's or MKL's 64-bit integer
 interface (ILP64), where a vector may hold more than 2^31 elements; the

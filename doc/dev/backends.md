@@ -242,6 +242,10 @@ differs:
   The job checks that `libblis-mt` is linked and that 4 threads take
   clearly less time than 1.
 
+For users, the site's guide `man/site/kokkos.html` (#381) explains what
+is measured, its own kernels or a TPL, and how to build and compare
+them; what follows is how the backend does it.
+
 **Kokkos Kernels** (#367, milestone 1.12.0) gives BLAS as C++ templates
 on Kokkos views (`KokkosBlas`), run on whatever execution space Kokkos
 was built for; on the CPU, OpenMP or Serial. It has no CBLAS interface,
