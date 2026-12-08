@@ -18,7 +18,12 @@ releases with the same major version can be compared and read by the same
   routines it does not give skip (exit 77). At level 1 (#368): asum,
   axpy, axpby, nrm2, scal and swap in every precision, sdot, ddot, cdotc,
   zdotc, isamax, idamax, srot and drot; not copy, dotu, icamax or izamax,
-  which KokkosBlas does not have in BLAS's meaning.
+  which KokkosBlas does not have in BLAS's meaning. At levels 2 and 3
+  (#369): gemv, gemm, trmm and trsm in every precision, ger, geru, gerc,
+  syr, her, syr2 and her2, in either storage order, row-major given to
+  KokkosBlas as row-major. Its trmm ignores `--diag U`
+  (kokkos/kokkos-kernels#3432, reported from here), which `--verify`
+  stops on.
   `--version` and every result give both versions, the execution space,
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
   recorded with the other thread variables.

@@ -123,13 +123,15 @@ grep -q '^# arguments: trans NN, batch_count 1, batch_mode loop$' "$T/one.out" |
 echo "ok   without the options, one matrix in a loop, recorded"
 
 # A routine without a batched form refuses the options, before anything
-# is measured.
+# is measured. dtrsm where the backend has no dsyrk (Kokkos Kernels, #369).
+nobatch=dsyrk
+if bmb_missing dsyrk; then nobatch=dtrsm; fi
 for opt in "--batch-count 2" "--batch-mode loop"; do
     # shellcheck disable=SC2086 # the option and its value
-    if level3/double/bmb_dsyrk -x 0 -w 0 -i 1 -m 7 $opt >"$T/out" 2>"$T/err"; then
-        fail "dsyrk took $opt"
+    if "level3/double/bmb_$nobatch" -x 0 -w 0 -i 1 -m 7 $opt >"$T/out" 2>"$T/err"; then
+        fail "$nobatch took $opt"
     fi
-    grep -q 'dsyrk has no batched form' "$T/err" || fail "dsyrk $opt: $(cat "$T/err")"
+    grep -q "$nobatch has no batched form" "$T/err" || fail "$nobatch $opt: $(cat "$T/err")"
 done
 echo "ok   a routine without a batched form refuses --batch-count and --batch-mode"
 

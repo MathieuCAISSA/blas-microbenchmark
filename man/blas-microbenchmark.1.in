@@ -156,6 +156,18 @@ Not copy, which Kokkos does with deep_copy, outside KokkosBlas; not
 cdotu or zdotu, as KokkosBlas's dot conjugates; not icamax or izamax,
 whose largest element KokkosBlas finds by its modulus, where BLAS adds
 the absolute values of its parts.
+At levels 2 and 3: gemv, gemm, trmm and trsm in every precision; sger,
+dger, cgeru, zgeru, cgerc and zgerc; ssyr, dsyr, cher and zher; ssyr2,
+dsyr2, cher2 and zher2; in either storage order, a row\-major matrix
+given to KokkosBlas as row\-major (LayoutRight).
+Not gbmv, symv, hemv, spmv, the triangular, packed and band
+matrix\-vector routines, gemmt, symm, hemm, syrk, herk, syr2k or her2k,
+which KokkosBlas does not have.
+Its trmm ignores
+.B "\-\-diag U"
+and multiplies by the stored diagonal (kokkos/kokkos\-kernels#3432):
+.B \-\-verify
+stops on it, exit 2.
 .PP
 Level 1 routines are sized with
 .BR \-v .

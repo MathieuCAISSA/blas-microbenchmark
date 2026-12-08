@@ -267,7 +267,15 @@ reference BLAS, and the benchmark sources do not change:
   takes the modulus, BLAS |re| + |im|). Its iamax counts from 1, CBLAS
   from 0, and the layer converts. A complex scalar is copied, never read
   through a cast: `Kokkos::complex<double>` is aligned to 16 bytes, a
-  CBLAS one to 8, and zscal crashed on it.
+  CBLAS one to 8, and zscal crashed on it. At levels 2 and 3 (#369):
+  gemv, ger (geru, gerc through `"H"`), syr and syr2 (her and her2
+  through `"H"`), gemm, trmm and trsm; a row-major matrix is a
+  `LayoutRight` view, its leading dimension the layout's stride, which
+  Kokkos Kernels instantiates on demand (its ETI is not exclusive) and
+  its TPL path takes too, so row-major is what a Kokkos code with
+  row-major data gets, on both paths. Its trmm ignores `--diag U`
+  (kokkos/kokkos-kernels#3432, reported from here), which
+  `bmb_known_wrong` holds `--verify` to catch.
 - **Threads.** Kokkos starts on the first `bmb_threads_set()`, in the
   process that measures, after `--star`'s fork, outside the timing. Each
   point's calls run on a `Kokkos::OpenMP` instance of exactly its count,
