@@ -23,6 +23,10 @@ releases with the same major version can be compared and read by the same
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
   recorded with the other thread variables.
 
+### Changed
+- Bugs are reported to mathieu.caissa@asplus.fr (#377), the address
+  `configure --help` gives.
+
 ## [1.11.0] - 2026-12-06
 
 ### Added
