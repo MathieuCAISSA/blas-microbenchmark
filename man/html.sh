@@ -446,8 +446,15 @@ done
 {
     echo '<section class="Sh">'
     heading 1 terminal "In the terminal"
-    echo '<p class="Pp">A benchmark prints where the result came from, then one row per point as it is measured: here dgemm over three sizes, at one and two threads. These runs were made when this page was built, by the machine that built it.</p>'
-    run "bmb_dgemm -m 256:1024 -t 1,2"
+    # A backend run on one thread (a Kokkos without OpenMP, #367) refuses
+    # two: the page then shows the one.
+    if (PATH=$BENCH_PATH:$PATH && bmb_dgemm -x 0 -w 0 -i 1 -m 8 -t 2 -C) >/dev/null 2>&1; then
+        threads=1,2 at="at one and two threads"
+    else
+        threads=1 at="at one thread, the only count this build runs"
+    fi
+    echo "<p class=\"Pp\">A benchmark prints where the result came from, then one row per point as it is measured: here dgemm over three sizes, $at. These runs were made when this page was built, by the machine that built it.</p>"
+    run "bmb_dgemm -m 256:1024 -t $threads"
     echo '</section>'
     echo '<section class="Sh">'
     heading 1 csv "CSV"
