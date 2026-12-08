@@ -63,6 +63,20 @@ unsigned int bmb_build_int_bits(void);
 const char *bmb_build_kernels(void);
 #endif
 
+/* Where a call can take one of two paths, Kokkos Kernels' own kernel or
+ * the library its TPL hands the call to (#370): bmb_build_watch(1)
+ * watches the calls made from then on, and bmb_build_watch(0) stops and
+ * returns the paths they took, as bits; bmb_build_path() names a set of
+ * them, "native", "via OpenBLAS 0.3.34" or both. The path is not the
+ * build's alone: a TPL hands some calls back. */
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
+#define BMB_BUILD_HAS_PATH 1
+#define BMB_BUILD_PATH_NATIVE 1u
+#define BMB_BUILD_PATH_TPL 2u
+unsigned int bmb_build_watch(int on);
+const char *bmb_build_path(unsigned int paths);
+#endif
+
 /* NULL where this build's backend gives routine; otherwise what it lacks,
  * for the message of a benchmark that measures nothing: a backend with
  * only some of the routines, Kokkos Kernels' layer (#367), lists the

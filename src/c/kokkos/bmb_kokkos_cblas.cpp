@@ -14,6 +14,8 @@
  * its cblas_* symbol is a stub that never runs (bmb_kokkos_missing.c). */
 #include <config.h>
 
+#include <dlfcn.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -340,6 +342,74 @@ void bmb_result(void *p, const T &value)
     std::memcpy(p, static_cast<const void *>(&value), sizeof(value));
 }
 
+/* Which path the KokkosBlas calls take (#370), from the profiling regions
+ * Kokkos Kernels opens around each: "KokkosBlas::gemm[TPL_BLAS,double]"
+ * around a TPL's call, "KokkosBlas::gemm[ETI]" or "[noETI]" around its
+ * own kernel. Which one a call takes is not the build's alone: a TPL's
+ * wrapper hands some calls back to the kernel (her with a row-major
+ * matrix, a complex syr with "T"), opening the kernel's region inside its
+ * own, and a routine can call another (gemm of one column, gemv). So the
+ * regions with no KokkosBlas region inside them say what ran. */
+struct bmb_region {
+    unsigned int path; /* BMB_KOKKOS_*, 0 for a region not KokkosBlas's */
+    bool outer;        /* a KokkosBlas region was opened inside it */
+};
+
+constexpr int bmb_region_most = 64;
+bmb_region bmb_regions[bmb_region_most];
+int bmb_region_depth;
+unsigned int bmb_paths;
+
+void bmb_push(const char *name)
+{
+    const bool blas = std::strncmp(name, "KokkosBlas::", 12) == 0;
+
+    if (blas && bmb_region_depth > 0 && bmb_region_depth <= bmb_region_most) {
+        bmb_regions[bmb_region_depth - 1].outer = true;
+    }
+    if (bmb_region_depth < bmb_region_most) {
+        bmb_regions[bmb_region_depth] = {
+            blas ? (std::strstr(name, "[TPL_") != nullptr ? BMB_KOKKOS_TPL : BMB_KOKKOS_NATIVE) : 0u, false};
+    }
+    bmb_region_depth++;
+}
+
+void bmb_pop()
+{
+    if (bmb_region_depth == 0) {
+        return;
+    }
+    bmb_region_depth--;
+    if (bmb_region_depth < bmb_region_most && !bmb_regions[bmb_region_depth].outer) {
+        bmb_paths |= bmb_regions[bmb_region_depth].path;
+    }
+}
+
+/* A call the TPL takes runs on the library's own threads, not on the
+ * instance's: OpenBLAS's pool, all the cores unless told (#370). So the
+ * library is told the count, as the benchmark tells it when it is the
+ * backend, by its own call where it has one; and an OpenMP library by
+ * OpenMP's, which a Kokkos::OpenMP instance does not change. */
+void bmb_tpl_threads(unsigned int count)
+{
+#if defined(KOKKOSKERNELS_ENABLE_TPL_BLAS) || defined(KOKKOSKERNELS_ENABLE_TPL_MKL) \
+    || defined(KOKKOSKERNELS_ENABLE_TPL_ARMPL)
+    using set_t = void (*)(int);
+    const char *const names[] = {"openblas_set_num_threads", "MKL_Set_Num_Threads"};
+
+    for (const char *name : names) {
+        if (const auto set = reinterpret_cast<set_t>(dlsym(RTLD_DEFAULT, name)); set != nullptr) {
+            set(static_cast<int>(count));
+        }
+    }
+#if defined(KOKKOS_ENABLE_OPENMP)
+    omp_set_num_threads(static_cast<int>(count));
+#endif
+#else
+    (void) count;
+#endif
+}
+
 } // namespace
 
 extern "C" {
@@ -373,6 +443,7 @@ void bmb_kokkos_set_threads(unsigned int count)
     /* One thread: bmb_kokkos_check_threads() refused more. */
     bmb_space = std::make_unique<Space>();
 #endif
+    bmb_tpl_threads(count);
 }
 
 int bmb_kokkos_concurrency(void)
@@ -385,20 +456,75 @@ const char *bmb_kokkos_space(void)
     return Space::name();
 }
 
+unsigned int bmb_kokkos_watch(int on)
+{
+    const unsigned int paths = bmb_paths;
+
+    bmb_paths = 0;
+    bmb_region_depth = 0;
+    Kokkos::Tools::Experimental::set_push_region_callback(on ? bmb_push : nullptr);
+    Kokkos::Tools::Experimental::set_pop_region_callback(on ? bmb_pop : nullptr);
+    return on ? 0 : paths;
+}
+
+const char *bmb_kokkos_tpl(void)
+{
+#if defined(KOKKOSKERNELS_ENABLE_TPL_BLAS) || defined(KOKKOSKERNELS_ENABLE_TPL_MKL) \
+    || defined(KOKKOSKERNELS_ENABLE_TPL_ARMPL)
+    static char name[96];
+
+    if (name[0] == '\0') {
+        /* OpenBLAS says its version: "OpenBLAS 0.3.34 DYNAMIC_ARCH ...",
+         * of which the first two words. Another library, by the file the
+         * BLAS symbol came from. */
+        using config_t = char *(*) (void);
+        const auto config = reinterpret_cast<config_t>(dlsym(RTLD_DEFAULT, "openblas_get_config"));
+        Dl_info info;
+        void *gemm = dlsym(RTLD_DEFAULT, "dgemm_");
+
+        if (config != nullptr) {
+            std::snprintf(name, sizeof(name), "%s", config());
+            if (char *end = std::strchr(name, ' '); end != nullptr && (end = std::strchr(end + 1, ' ')) != nullptr) {
+                *end = '\0';
+            }
+        } else if (gemm != nullptr && dladdr(gemm, &info) != 0 && info.dli_fname != nullptr) {
+            const char *slash = std::strrchr(info.dli_fname, '/');
+
+            std::snprintf(name, sizeof(name), "%s", slash != nullptr ? slash + 1 : info.dli_fname);
+        } else {
+            std::snprintf(name, sizeof(name), "an unknown library");
+        }
+        /* From outside, and bound for comment lines (# backend:, # path:):
+         * up to the first character that is not printable ASCII. */
+        for (char *c = name; *c != '\0'; c++) {
+            if (*c < ' ' || *c > '~') {
+                *c = '\0';
+                break;
+            }
+        }
+    }
+    return name;
+#else
+    return nullptr;
+#endif
+}
+
 const char *bmb_kokkos_version(void)
 {
-    static char version[160];
+    static char version[256];
 
     if (version[0] == '\0') {
-        const char *tpl =
+        char tpl[128];
+
+        /* The TPL, and the library behind it (#370). */
 #if defined(KOKKOSKERNELS_ENABLE_TPL_MKL)
-            "TPL MKL";
+        std::snprintf(tpl, sizeof(tpl), "TPL MKL (%s)", bmb_kokkos_tpl());
 #elif defined(KOKKOSKERNELS_ENABLE_TPL_ARMPL)
-            "TPL ArmPL";
+        std::snprintf(tpl, sizeof(tpl), "TPL ArmPL (%s)", bmb_kokkos_tpl());
 #elif defined(KOKKOSKERNELS_ENABLE_TPL_BLAS)
-            "TPL BLAS";
+        std::snprintf(tpl, sizeof(tpl), "TPL BLAS (%s)", bmb_kokkos_tpl());
 #else
-            "no TPL";
+        std::snprintf(tpl, sizeof(tpl), "no TPL");
 #endif
         std::snprintf(version, sizeof(version), "Kokkos Kernels %d.%d.%d, Kokkos %d.%d.%d, %s, %s",
                       KOKKOSKERNELS_VERSION_MAJOR, KOKKOSKERNELS_VERSION_MINOR, KOKKOSKERNELS_VERSION_PATCH,

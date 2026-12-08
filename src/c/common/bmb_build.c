@@ -197,6 +197,34 @@ const char *bmb_build_batch_crash(const char *blas_version, int strided)
 }
 
 #if defined(BMB_BACKEND_KOKKOS_KERNELS)
+unsigned int bmb_build_watch(int on)
+{
+    const unsigned int paths = bmb_kokkos_watch(on);
+
+    return ((paths & BMB_KOKKOS_NATIVE) != 0 ? BMB_BUILD_PATH_NATIVE : 0)
+           | ((paths & BMB_KOKKOS_TPL) != 0 ? BMB_BUILD_PATH_TPL : 0);
+}
+
+const char *bmb_build_path(unsigned int paths)
+{
+    static char name[128];
+    const char *tpl = bmb_kokkos_tpl();
+
+    if (tpl == NULL) {
+        tpl = "a TPL";
+    }
+    if (paths == (BMB_BUILD_PATH_NATIVE | BMB_BUILD_PATH_TPL)) {
+        snprintf(name, sizeof(name), "native and via %s", tpl);
+    } else if (paths == BMB_BUILD_PATH_TPL) {
+        snprintf(name, sizeof(name), "via %s", tpl);
+    } else {
+        snprintf(name, sizeof(name), "native");
+    }
+    return name;
+}
+
+#endif
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
 /* The execution space Kokkos runs the calls on (#367). */
 const char *bmb_build_kernels(void)
 {

@@ -163,11 +163,12 @@ given to KokkosBlas as row\-major (LayoutRight).
 Not gbmv, symv, hemv, spmv, the triangular, packed and band
 matrix\-vector routines, gemmt, symm, hemm, syrk, herk, syr2k or her2k,
 which KokkosBlas does not have.
-Its trmm ignores
+Its own trmm ignores
 .B "\-\-diag U"
 and multiplies by the stored diagonal (kokkos/kokkos\-kernels#3432):
 .B \-\-verify
 stops on it, exit 2.
+Built with a TPL, Kokkos Kernels hands trmm to that library instead.
 .PP
 Level 1 routines are sized with
 .BR \-v .
@@ -1172,6 +1173,26 @@ space
 On a CPU with SME, AMX or AVX10 the path changes the numbers, and two
 files from the same library can only be told apart by it.
 Netlib, NVPL, ArmPL and FlexiBLAS do not say, and the line is left out.
+Kokkos Kernels adds the path the calls took,
+.BR "# path: native" ,
+its own kernels,
+.BR "# path: via OpenBLAS 0.3.26" ,
+the library its TPL hands them to, or
+.B native and via ...
+when the points took both.
+Each point's first call outside the timing is watched, from the
+profiling regions Kokkos Kernels opens:
+.BR \-\-verify 's,
+else the first of the warm\-up, else the one the batch is chosen by; no
+call is added for it.
+A point with none of those
+.RB ( "\-C \-x 0 \-w 0 \-b" )
+is not watched.
+A TPL does not take every call (zher with a row\-major matrix goes back
+to the kernel), so the line says what ran, not what the build has.
+The table on standard output ends with it; the files have it with the
+rest, and the JSON as
+.BR path .
 A build against the library's 64\-bit integer interface (ILP64,
 .B configure \-\-enable\-ilp64
 with OpenBLAS or MKL) adds the line
@@ -1293,6 +1314,8 @@ one object holding the same information as fields:
 .BR backend ,
 .BR blas ,
 .BR kernels ,
+.B path
+(Kokkos Kernels' only),
 .B blas_int_bits
 (32, or 64 in an ILP64 build),
 .B types
