@@ -47,9 +47,11 @@ echo "ok   $n known bugs, each with its row, each row cited"
 copy() {
     rm -rf "$T/c"
     mkdir -p "$T/c/doc/dev" "$T/c/src/c/common"
-    cp "$top/doc/dev/known-bugs.md" "$T/c/doc/dev/"
-    cp "$top/src/c/test_helper.sh" "$T/c/src/c/"
-    cp "$top/src/c/common/bmb_build.c" "$T/c/src/c/common/"
+    # cat, not cp: a tarball's files are read-only (make distcheck), and
+    # the copies are written to.
+    cat "$top/doc/dev/known-bugs.md" >"$T/c/doc/dev/known-bugs.md"
+    cat "$top/src/c/test_helper.sh" >"$T/c/src/c/test_helper.sh"
+    cat "$top/src/c/common/bmb_build.c" >"$T/c/src/c/common/bmb_build.c"
 }
 copy
 echo "# A new one (Example/Lib#1)." >>"$T/c/src/c/test_helper.sh"
