@@ -1477,6 +1477,38 @@ jobs:
           inst/bin/bmb_report $(cat results.txt) > report.html
           grep -qi '^<!doctype html>' report.html
 
+      # bmb_build_run against a Kokkos Kernels the site provides (#372):
+      # the kokkos-kernels job's native build, from its cache, given as a
+      # module or Spack would through configure_options.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kokkos-cache
+        with:
+          path: ~/kokkos
+          key: kokkos-kernels-native-${{ runner.os }}-${{ hashFiles('.github/scripts/install-kokkos-kernels.sh') }}
+
+      - name: Build Kokkos and Kokkos Kernels
+        if: steps.kokkos-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y cmake ninja-build
+          .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" native
+
+      - name: bmb_build_run on this commit's tarball, against Kokkos Kernels
+        run: |
+          reframe -c packaging/reframe/blas_microbenchmark.py -n 'bmb_build_run%routine=(dgemm|ddot)$' \
+            -S bmb_tarball.tarball="$(ls build/blas-microbenchmark-*.tar.gz)" \
+            -S bmb_tarball.blas_backend=kokkos-kernels \
+            -S bmb_tarball.configure_options="KokkosKernels_ROOT=$HOME/kokkos,Kokkos_ROOT=$HOME/kokkos" \
+            -S level1_size=100000 -S level3_size=128 -S num_threads=2 \
+            -o kokkos-output -s kokkos-stage -r --report-file=kokkos-run.json
+          python3 - <<'EOF'
+          import json
+          cases = json.load(open('kokkos-run.json'))['runs'][0]['testcases']
+          runs = [c for c in cases if c['name'].startswith('bmb_build_run')]
+          assert len(runs) == 2 and all(c['result'] == 'pass' for c in runs), cases
+          print('built against Kokkos Kernels from the tarball, 2 routines passed')
+          EOF
+          grep -rq '"backend": "kokkos-kernels"' kokkos-output
+
   # The Spack package (packaging/spack), as an HPC user installs it: built
   # by Spack against each BLAS it can build on x86_64, from this commit's
   # tarball and from the latest release's, then checked by its own tests
@@ -1492,7 +1524,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        blas: [openblas, blis, amdblis, netlib-lapack, flexiblas, intel-oneapi-mkl]
+        # kokkos-kernels: the +kokkos variant, which builds Kokkos and
+        # Kokkos Kernels from source (#372), cached as the others are.
+        blas: [openblas, blis, amdblis, netlib-lapack, flexiblas, intel-oneapi-mkl, kokkos-kernels]
     env:
       SPACK_COMMIT: 3e19345b6e12f5ff1b874f4059622fc6a1fd804a # v1.2.2
       SPACK_PACKAGES_COMMIT: d4f7c711a6a42f1c4d551c8fd10fce9a11340a81 # v2026.06.0

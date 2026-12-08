@@ -49,7 +49,7 @@ cmake --build build-kk &amp;&amp; cmake --install build-kk</pre>
 <li>without a Fortran compiler, CMake cannot work out how BLAS's functions are named, and <code>F77_BLAS_MANGLE</code> tells it: <code>dgemm_</code>, as OpenBLAS and gfortran name them;</li>
 <li>Kokkos Kernels' complex rot calls <code>crot_</code> and <code>zrot_</code>, which are LAPACK's: an OpenBLAS built without LAPACK (<code>NO_LAPACK=1</code>) does not link. Debian's and Ubuntu's has it.</li>
 </ul>
-<p>With Spack, <code>spack install kokkos-kernels +openmp</code>, and <code>+blas</code> with the BLAS of your choice for a TPL. Then, for each build, in a directory of its own:</p>
+<p>With Spack, the package's <code>+kokkos</code> variant builds Kokkos Kernels and the benchmarks against it in one go: <code>spack install blas-microbenchmark +kokkos ^kokkos-kernels +openmp</code>, and <code>^kokkos-kernels +openmp +blas ^openblas</code> for its TPL on OpenBLAS. Kokkos must run on the host (<code>+openmp</code> or <code>+serial</code>). To build from the tarball instead, against Kokkos Kernels installed by hand or by Spack, configure each build in a directory of its own:</p>
 <pre>../configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT=$HOME/kokkos Kokkos_ROOT=$HOME/kokkos</pre>
 <p><code>configure</code> also reads <code>KOKKOS_KERNELS_ROOT</code> and <code>KOKKOS_ROOT</code>, as Spack and modules set them.</p>
 

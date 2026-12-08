@@ -54,7 +54,31 @@ class BlasMicrobenchmark(AutotoolsPackage):
     version("1.4.0", sha256="4731a242981cfbdb9f0e34786248ae14ca4528cf0f6410708cec980533d6da76")
 
     depends_on("c", type="build")
-    depends_on("blas")
+
+    # Kokkos Kernels' BLAS, KokkosBlas, in place of a BLAS library (#372):
+    # its own kernels, or those of the library its TPL hands the calls to
+    # (^kokkos-kernels +blas, +mkl or +armpl), which each result says
+    # (# path:, #370). Kokkos Kernels provides no blas, so it is a variant.
+    variant(
+        "kokkos",
+        default=False,
+        description="Measure Kokkos Kernels' BLAS (KokkosBlas, on the CPU) instead of a BLAS library",
+    )
+    depends_on("blas", when="~kokkos")
+    depends_on("cxx", type="build", when="+kokkos")
+    depends_on("kokkos-kernels@5: +shared", when="+kokkos")
+    conflicts("+kokkos", when="@:1.11", msg="the Kokkos Kernels backend is new in 1.12.0")
+    # The calls run on the host: OpenMP, or Serial on one thread. The GPU
+    # backends are #84.
+    requires(
+        "^kokkos +openmp",
+        "^kokkos +serial",
+        policy="any_of",
+        when="+kokkos",
+        msg="Kokkos Kernels is measured on the CPU: Kokkos +openmp or +serial",
+    )
+    conflicts("^kokkos +cuda", when="+kokkos", msg="Kokkos Kernels is measured on the CPU (#84)")
+    conflicts("^kokkos +rocm", when="+kokkos", msg="Kokkos Kernels is measured on the CPU (#84)")
     # bmb_mcp, the MCP server agents use, is Python 3, standard library only.
     depends_on("python@3.6:", type="run", when="@1.10:")
 
@@ -65,6 +89,7 @@ class BlasMicrobenchmark(AutotoolsPackage):
     requires(
         *(f"^[virtuals=blas] {provider}" for provider in BACKENDS),
         policy="one_of",
+        when="~kokkos",
         msg="blas-microbenchmark is built against one of: " + ", ".join(BACKENDS),
     )
     # The benchmarks call BLIS through its CBLAS layer.
@@ -85,6 +110,12 @@ class BlasMicrobenchmark(AutotoolsPackage):
     )
 
     def configure_args(self):
+        if self.spec.satisfies("+kokkos"):
+            return [
+                "--with-blas-backend=kokkos-kernels",
+                f"KokkosKernels_ROOT={self.spec['kokkos-kernels'].prefix}",
+                f"Kokkos_ROOT={self.spec['kokkos'].prefix}",
+            ]
         blas = self.spec["blas"]
         args = [
             f"--with-blas-backend={BACKENDS[blas.name]}",
@@ -129,6 +160,11 @@ class BlasMicrobenchmark(AutotoolsPackage):
         if not self.spec.satisfies("@main"):
             expected = f"blas-microbenchmark {self.spec.version}"
             assert expected in out, f"no '{expected}' in {out}"
+        if self.spec.satisfies("+kokkos"):
+            kk = self.spec["kokkos-kernels"].version
+            expected = f"BLAS backend: kokkos-kernels (Kokkos Kernels {kk}"
+            assert expected in " ".join(out), f"no '{expected}' in {out}"
+            return
         backend = BACKENDS[self.spec["blas"].name]
         if backend == "flexiblas":
             backend = "flexiblas/"
@@ -136,25 +172,37 @@ class BlasMicrobenchmark(AutotoolsPackage):
 
     def test_linked_library(self):
         """check the benchmarks run the BLAS of the spec, not another one installed"""
-        blas = self.spec["blas"]
         dgemm = join_path(self.prefix.libexec, "blas-microbenchmark", "level3", "bmb_dgemm")
         out = which("ldd", required=True)(dgemm, output=str, error=str)
-        prefix = os.path.realpath(blas.prefix)
-        # The provider's own libraries: MKL's list also has the compiler's
-        # OpenMP runtime, which is not under its prefix.
-        names = [
-            os.path.basename(lib).split(".so")[0][3:]
-            for lib in blas.libs
-            if os.path.realpath(lib).startswith(prefix)
-        ]
-        assert names, f"no library of {blas.name} under {blas.prefix}: {blas.libs}"
+        if self.spec.satisfies("+kokkos"):
+            # Kokkos Kernels' libraries and Kokkos's, each from its prefix.
+            checks = [
+                (self.spec["kokkos-kernels"], ["kokkoskernels"]),
+                (self.spec["kokkos"], ["kokkoscore", "kokkoscontainers"]),
+            ]
+        else:
+            blas = self.spec["blas"]
+            # The provider's own libraries: MKL's list also has the
+            # compiler's OpenMP runtime, which is not under its prefix.
+            checks = [(blas, [
+                os.path.basename(lib).split(".so")[0][3:]
+                for lib in blas.libs
+                if os.path.realpath(lib).startswith(os.path.realpath(blas.prefix))
+            ])]
+        for dep, names in checks:
+            self._loads_from(out, dep, names)
+
+    def _loads_from(self, out, dep, names):
+        """each of names, a lib<name>.so in ldd's out, comes from dep's prefix"""
+        prefix = os.path.realpath(dep.prefix)
+        assert names, f"no library of {dep.name} under {dep.prefix}"
         for name in names:
             lines = [line for line in out.splitlines() if re.search(rf"\blib{re.escape(name)}\.so", line)]
             assert lines, f"bmb_dgemm does not load lib{name}: {out}"
             for line in lines:
                 path = line.split("=>")[-1].split("(")[0].strip()
                 assert os.path.realpath(path).startswith(prefix), (
-                    f"bmb_dgemm loads {path}, not the lib{name} of {blas.prefix}"
+                    f"bmb_dgemm loads {path}, not the lib{name} of {dep.prefix}"
                 )
 
     def test_benchmarks(self):
