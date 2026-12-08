@@ -13,6 +13,7 @@ How each BLAS library is found, linked and named. Start at
 | ArmPL | `--with-blas-backend=armpl` | CI, `armpl` job (`ubuntu-24.04-arm`) |
 | FlexiBLAS | `--with-blas-backend=flexiblas` | CI, `flexiblas` job (Fedora container), under OpenBLAS, BLIS and Netlib |
 | Intel MKL | `--with-blas-backend=mkl` | CI, `mkl` job (oneAPI from Intel's apt repository) |
+| Kokkos Kernels (on the CPU) | `--with-blas-backend=kokkos-kernels` | built from Kokkos's release tarballs; its CI job is #371 |
 | GPU libraries (cuBLAS, rocBLAS, MAGMA, …) | — | Planned for 2.0 (#87) |
 
 `--enable-ilp64` (#172) builds against the library's 64-bit integer
@@ -240,6 +241,49 @@ differs:
   chosen at run time, and a generic path for other CPUs), OpenMP, CBLAS.
   The job checks that `libblis-mt` is linked and that 4 threads take
   clearly less time than 1.
+
+**Kokkos Kernels** (#367, milestone 1.12.0) gives BLAS as C++ templates
+on Kokkos views (`KokkosBlas`), run on whatever execution space Kokkos
+was built for; on the CPU, OpenMP or Serial. It has no CBLAS interface,
+so `src/c/kokkos` is one, as `src/c/netlib` is one over the Fortran
+reference BLAS, and the benchmark sources do not change:
+
+- **The layer.** `bmb_kokkos_cblas.cpp`, compiled in C++20 with what
+  Kokkos was built with (`-fopenmp`), defines the `cblas_*` calls
+  KokkosBlas has, over unmanaged `Kokkos::View`s of the benchmark's own
+  buffers in host memory. Each call is fenced before it returns, as a
+  CBLAS call has finished when it returns. Its `cblas.h` is Netlib's
+  declarations, with C linkage for the C++ that defines them.
+- **What it lacks.** `configure` lists the routines the layer gives
+  (`bmb_given`) and defines the others of `routines.txt` as
+  `BMB_BACKEND_MISSING`: their benchmarks exit 77 before any call
+  (`bmb_build_missing()`), as an extension a library lacks does, and
+  `test_helper.sh`'s `bmb_missing` skips them. Their `cblas_*` symbols,
+  which every benchmark links, are stubs that abort if one ever runs
+  (`bmb_kokkos_missing.c`). #368 and #369 move routines from one list to
+  the other.
+- **Threads.** Kokkos sizes its pool once, when it starts. Before the
+  first point, `bmb_threads_reserve()` gives it the most `-t` asks for,
+  and Kokkos starts on the first `bmb_threads_set()`, in the process
+  that measures, after `--star`'s fork, outside the timing. Each point's
+  calls then run on a `Kokkos::OpenMP` instance of exactly its count, out
+  of that pool. Without `-t`, `KOKKOS_NUM_THREADS`, then
+  `OMP_NUM_THREADS`, as Kokkos reads them. A Kokkos with Serial only
+  refuses `-t` above 1. `Kokkos::finalize()` runs at exit.
+- **Provenance.** The version string is `Kokkos Kernels 5.3.1, Kokkos
+  5.3.1, OpenMP, no TPL`: both versions, the execution space, and the
+  third-party library Kokkos Kernels hands its calls to, if any (#370).
+  The kernels are the execution space.
+- **Finding it.** Kokkos and Kokkos Kernels 5.x, older series refused:
+  `KokkosKernels_ROOT` and `Kokkos_ROOT` (CMake's names, precious to
+  `configure`, so a reconfigure keeps them), `KOKKOS_KERNELS_ROOT` and
+  `KOKKOS_ROOT` (Spack's and modules'), or `--with-blas-incpath` and
+  `--with-blas-libpath`. Neither ships a pkg-config file; `configure`
+  reads `Kokkos_Macros.hpp` for OpenMP and links
+  `-lkokkoskernels -lkokkoscontainers -lkokkoscore` with the C++ runtime,
+  which a C link does not add. Ubuntu's packages are too old (Kokkos 3.7,
+  Kokkos Kernels only inside Trilinos 13.2): build them with CMake, or
+  `spack install kokkos-kernels +openmp`.
 
 **GPU libraries** (cuBLAS, rocBLAS, MAGMA, KBLAS, oneMKL's GPU side) are
 planned for 2.0: #87 and its sub-issues. They do not fit the CBLAS layer
