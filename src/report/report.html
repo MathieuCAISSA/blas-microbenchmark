@@ -449,14 +449,17 @@ details[open] > summary { margin-bottom: 12px; }
       /* --star (#173): instances of one thread, each on its core, not a
        * call split across threads; at the same count, another thing. */
       var star = (r.run && r.run.star) ? "star" : "";
+      /* Kokkos Kernels' own kernels or the library its TPL hands the calls
+       * to (#370): two things measured, never one series. */
+      var path = typeof r.path === "string" ? r.path : "";
       var key = [r.backend, blasKey(r.blas), machine.cpu || "", r.label || "", layout, cache, fill, inputs,
-                 pad, variant, star].join("\u0001");
+                 pad, variant, star, path].join("\u0001");
       var id = identities[key];
       if (!id) {
         id = identities[key] = {
           key: key, backend: r.backend || "unknown", blas: r.blas || "",
           cpu: machine.cpu || "", label: r.label || "", layout: layout, cache: cache, fill: fill, inputs: inputs, pad: pad,
-          variant: variant, star: star, machine: machine,
+          variant: variant, star: star, path: path, machine: machine,
           versions: {}, dates: [], files: [], verifiedFiles: [], frequencies: [], runs: [], commands: [], kernels: []
         };
         identityOrder.push(id);
@@ -645,6 +648,8 @@ details[open] > summary { margin-bottom: 12px; }
     identityOrder.forEach(function (id) {
       var same = identityOrder.filter(function (o) { return o.backend === id.backend; });
       var parts = [id.backend];
+      /* Always: "kokkos-kernels" alone would not say what was measured. */
+      if (id.path) { parts.push(id.path); }
       var shared = same;
       function tellsApart(f, text) {
         if (text && shared.some(function (o) { return f(o) !== f(id); })) { parts.push(text); }
@@ -653,6 +658,12 @@ details[open] > summary { margin-bottom: 12px; }
       if (same.length > 1) {
         tellsApart(function (o) { return o.label; }, id.label);
         tellsApart(function (o) { return shortBlas(o.blas); }, id.blas && shortBlas(id.blas));
+        /* Kokkos Kernels' own kernel in a build with a TPL and in one
+         * without (#370): one name and version, two builds. */
+        if (id.path) {
+          shared = shared.filter(function (o) { return o.path === id.path; });
+          tellsApart(function (o) { return blasKey(o.blas); }, id.blas);
+        }
         tellsApart(function (o) { return o.cpu; }, cpuName(id.cpu));
       }
       if (id.layout === "col") { parts.push("column-major"); }
@@ -1791,7 +1802,7 @@ details[open] > summary { margin-bottom: 12px; }
       var v = versionOf(id.blas);
       var label = v ? id.label.split(v).join("") : id.label;
       var key = [id.backend, id.cpu, label, id.layout, id.cache, id.fill, id.inputs, id.pad, id.variant,
-                 id.star].join("\u0001");
+                 id.star, id.path].join("\u0001");
       if (!groups[key]) { groups[key] = []; order.push(key); }
       groups[key].push(id);
     });

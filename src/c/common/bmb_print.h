@@ -14,6 +14,11 @@ void bmb_print_txt_begin(FILE *out, const bmb_result_set_t *rs);
 void bmb_print_txt_row(FILE *out, const bmb_result_set_t *rs,
                         const bmb_result_row_t *row);
 
+/* "# path: native" (#370): the paths the rows' calls took, where the
+ * backend has more than one; nothing otherwise, or before any row. The
+ * table on stdout ends with it, its header having gone out before. */
+void bmb_print_path(FILE *out, const bmb_result_set_t *rs);
+
 void bmb_print_csv(FILE *out, const bmb_result_set_t *rs);
 void bmb_print_json(FILE *out, const bmb_result_set_t *rs);
 
