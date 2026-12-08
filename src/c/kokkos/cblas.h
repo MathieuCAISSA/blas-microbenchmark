@@ -13,6 +13,17 @@
 extern "C" {
 #endif
 #include "../netlib/cblas.h"
+
+/* axpby, an extension of the BLAS (#171) KokkosBlas has (#368), with
+ * OpenBLAS's and MKL's arguments. */
+void cblas_saxpby(const int N, const float alpha, const float *X, const int incX, const float beta, float *Y,
+                  const int incY);
+void cblas_daxpby(const int N, const double alpha, const double *X, const int incX, const double beta,
+                  double *Y, const int incY);
+void cblas_caxpby(const int N, const void *alpha, const void *X, const int incX, const void *beta, void *Y,
+                  const int incY);
+void cblas_zaxpby(const int N, const void *alpha, const void *X, const int incX, const void *beta, void *Y,
+                  const int incY);
 #ifdef __cplusplus
 }
 #endif

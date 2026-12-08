@@ -578,12 +578,20 @@ AS_CASE(["$bmb_blas_backend"],
     dnl The routines its layer gives; the others of routines.txt are
     dnl missing, their benchmarks exit 77 before any call
     dnl (bmb_build_missing, test_helper.sh's bmb_missing).
-    bmb_given="sdot ddot"
+    dnl Level 1 (#368): copy, dotu and icamax/izamax are not KokkosBlas's.
+    bmb_given="sasum dasum scasum dzasum saxpy daxpy caxpy zaxpy saxpby daxpby caxpby zaxpby
+      sdot ddot cdotc zdotc snrm2 dnrm2 scnrm2 dznrm2 sscal dscal cscal zscal sswap dswap cswap zswap
+      isamax idamax srot drot"
+    bmb_given=`echo $bmb_given`
     bmb_missing=`awk -v given=" $bmb_given " '!/^#/ && NF && index(given, " " $1 " ") == 0 { printf " %s", $1 } END { print " " }' "$srcdir/src/c/routines.txt"`
     AC_DEFINE_UNQUOTED([BMB_BACKEND_MISSING], ["$bmb_missing"],
       [The routines of routines.txt a backend with only some of them lacks, each between spaces.])
     AC_DEFINE([BMB_BACKEND_KOKKOS_KERNELS], [1],
       [Define for the Kokkos Kernels backend, whose threads Kokkos sets.])
+    dnl Its layer defines axpby, and declares it in its cblas.h; the
+    dnl extensions' probes below are for a library's own header.
+    AC_DEFINE([HAVE_CBLAS_AXPBY], [1],
+      [Define to 1 if the CBLAS declares and defines cblas_?axpby.])
   ],
 
   [dnl auto: search the default paths, plus OpenBLAS's module variables

@@ -15,7 +15,10 @@ releases with the same major version can be compared and read by the same
   through OpenMP, with the threads `-t` gives, or Serial, on one; Kokkos Kernels
   and Kokkos 5.x, found through `KokkosKernels_ROOT` and `Kokkos_ROOT`.
   The benchmarks call it through a CBLAS layer of their own, and the
-  routines it does not give yet skip (exit 77); for now, sdot and ddot.
+  routines it does not give skip (exit 77). At level 1 (#368): asum,
+  axpy, axpby, nrm2, scal and swap in every precision, sdot, ddot, cdotc,
+  zdotc, isamax, idamax, srot and drot; not copy, dotu, icamax or izamax,
+  which KokkosBlas does not have in BLAS's meaning.
   `--version` and every result give both versions, the execution space,
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
   recorded with the other thread variables.

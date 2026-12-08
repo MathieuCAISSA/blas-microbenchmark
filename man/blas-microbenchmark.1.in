@@ -148,6 +148,15 @@ is then a core's bfloat16 peak, which
 .B bmb_report
 takes from the results only: its own is double precision's.
 .PP
+Built against Kokkos Kernels, the routines its BLAS, KokkosBlas, has in
+BLAS's meaning are measured; the others exit 77, saying so.
+At level 1: asum, axpy, axpby, nrm2, scal and swap in every precision,
+dot (sdot, ddot, cdotc, zdotc), isamax, idamax, srot and drot.
+Not copy, which Kokkos does with deep_copy, outside KokkosBlas; not
+cdotu or zdotu, as KokkosBlas's dot conjugates; not icamax or izamax,
+whose largest element KokkosBlas finds by its modulus, where BLAS adds
+the absolute values of its parts.
+.PP
 Level 1 routines are sized with
 .BR \-v .
 Level 2 and 3 routines are sized with

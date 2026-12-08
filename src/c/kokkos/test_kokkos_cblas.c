@@ -3,11 +3,16 @@
  * pointer would read past or short of without crashing; each thread
  * count, on an instance of exactly that many threads, as -t asks; and
  * the provenance every result records: the versions, the execution
- * space, the TPLs. The routines follow as #368 and #369 add them. */
+ * space, the TPLs. Then where KokkosBlas and BLAS could part (#368):
+ * iamax counted from 0, the first of equal elements; dot conjugating x in
+ * the complex case, as dotc does; asum summing |re| + |im|; and a complex
+ * scalar at an address of 8 bytes, which a cast to Kokkos::complex<double>
+ * (aligned to 16) crashed on. Levels 2 and 3 follow with #369. */
 
 #include <config.h>
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +74,36 @@ int main(void)
         /* A view of n elements, no more: the last one changes the sum. */
         check(same(cblas_ddot(N - 1, x, 1, y, 1), want - x[N - 1] * y[N - 1]) && cblas_ddot(0, x, 1, y, 1) == 0.0,
               "ddot of N - 1 and of 0 elements: the view ends where n does");
+    }
+
+    /* iamax: 0-based, and the first of equal magnitudes. */
+    {
+        static const double v[6] = {1, -4, 2, 4, -4, 0};
+
+        check(cblas_idamax(6, v, 1) == 1 && cblas_isamax(3, xs, 1) == 0,
+              "idamax: 0-based, the first of the equal largest (-4, 4, -4), at 1");
+    }
+    /* dotc: (1 - i)(2 + 3i) + (2 + i)(1 - i) = 5 + i + 3 - i = 8. */
+    {
+        static const double zx[4] = {1, 1, 2, -1}, zy[4] = {2, 3, 1, -1};
+        double dotc[2] = {0, 0};
+
+        cblas_zdotc_sub(2, zx, 1, zy, 1, dotc);
+        check(same(dotc[0], 8.0) && same(dotc[1], 0.0), "zdotc: x conjugated, 8 + 0i");
+        check(same(cblas_dzasum(2, zx, 1), 5.0) && same(cblas_dznrm2(2, zx, 1), sqrt(7.0)),
+              "dzasum sums |re| + |im| (5), dznrm2 the moduli's root (sqrt 7)");
+    }
+    /* zscal with alpha 8 bytes past a 16-byte boundary, as the scalar of
+     * a benchmark's context may be. */
+    {
+        static double buf[4];
+        const size_t at = (uintptr_t) buf % 16 == 0 ? 1 : 0;
+        double z[2] = {1, 1};
+
+        buf[at] = 2.0;
+        buf[at + 1] = 0.0;
+        cblas_zscal(1, &buf[at], z, 1);
+        check(same(z[0], 2.0) && same(z[1], 2.0), "zscal: a complex alpha on 8 bytes, read whole");
     }
 
     version = bmb_kokkos_version();

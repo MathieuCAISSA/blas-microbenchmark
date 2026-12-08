@@ -261,7 +261,13 @@ reference BLAS, and the benchmark sources do not change:
   `test_helper.sh`'s `bmb_missing` skips them. Their `cblas_*` symbols,
   which every benchmark links, are stubs that abort if one ever runs
   (`bmb_kokkos_missing.c`). #368 and #369 move routines from one list to
-  the other.
+  the other. A routine is given only where KokkosBlas computes what BLAS
+  does: at level 1 (#368), not copy (`Kokkos::deep_copy`, outside
+  KokkosBlas), not dotu (its dot conjugates), not icamax or izamax (it
+  takes the modulus, BLAS |re| + |im|). Its iamax counts from 1, CBLAS
+  from 0, and the layer converts. A complex scalar is copied, never read
+  through a cast: `Kokkos::complex<double>` is aligned to 16 bytes, a
+  CBLAS one to 8, and zscal crashed on it.
 - **Threads.** Kokkos starts on the first `bmb_threads_set()`, in the
   process that measures, after `--star`'s fork, outside the timing. Each
   point's calls run on a `Kokkos::OpenMP` instance of exactly its count,
