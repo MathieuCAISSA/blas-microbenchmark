@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <config.h>
+
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -425,6 +427,35 @@ static int bmb_samples_enough(const bmb_options_t *opts, double *times, unsigned
     return q3 - q1 <= opts->max_spread / 100.0 * bmb_median(times, n);
 }
 
+/* The path a point's calls take, where the backend has more than one
+ * (#370): watched from the point's start to the end of its first call
+ * outside the timing, --verify's, else the first of the warm-up, else the
+ * one the batch is chosen by; no call is added for it, which would warm
+ * what -x 0 leaves cold. A point with none of those (-C, -x 0, -w 0 and
+ * -b) has no path. */
+static int bmb_watching;
+
+static void bmb_watch_start(bmb_result_row_t *row)
+{
+    row->path = 0;
+#if defined(BMB_BUILD_HAS_PATH)
+    bmb_build_watch(1);
+    bmb_watching = 1;
+#endif
+}
+
+static void bmb_watch_end(bmb_result_row_t *row)
+{
+#if defined(BMB_BUILD_HAS_PATH)
+    if (bmb_watching) {
+        row->path = bmb_build_watch(0);
+        bmb_watching = 0;
+    }
+#else
+    (void) row;
+#endif
+}
+
 static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
                         unsigned int thread_count, size_t dim1, size_t dim2,
                         bmb_result_row_t *row)
@@ -445,6 +476,7 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
     int v;
 
     bmb_threads_set(threads);
+    bmb_watch_start(row);
 
     /* Under --star, a point one instance could not set up is skipped by
      * all, as each instance goes through the same steps; what went wrong
@@ -467,6 +499,7 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
         if (r == 0) { /* GCOVR_EXCL_BR_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
             bmb_operands_free(bench, &ops); /* GCOVR_EXCL_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
         }
+        bmb_watch_end(row);
         free(times);
         return -1;
     }
@@ -482,6 +515,7 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
      * thread count: a library can be right at one and wrong at another. */
     if (opts->verify) {
         v = bmb_verify_point(bench, ops.ctx[0], thread_count, dim1, dim2);
+        bmb_watch_end(row);
         if (v != 0) {
             bmb_operands_free(bench, &ops);
             free(times);
@@ -504,11 +538,13 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
 
         while (bmb_timer_now() - t0 < opts->warmup_time) {
             (void) bmb_time_batch(bench, &ops, 1);
+            bmb_watch_end(row);
         }
         bmb_warm_pending = 0;
     }
     for (i = 0; i < opts->warmup; i++) {
         (void) bmb_time_batch(bench, &ops, 1);
+        bmb_watch_end(row);
     }
 
     /* A routine whose operand must be restored before every call is timed
@@ -516,6 +552,7 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
      * an operand drifting towards infinity or denormals (#48). */
     batch = (opts->batch != 0 && !bench->reset_every_call) ? opts->batch
                                                            : bmb_choose_batch(bench, &ops);
+    bmb_watch_end(row);
     /* Under --star, the largest any instance chose: each batch is then
      * long enough in all. */
     batch = (unsigned int) bmb_star_max((double) batch);
@@ -1645,6 +1682,8 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
             status = EXIT_FAILURE;
         }
     }
+
+    bmb_print_path(stdout, &rs);
 
     /* After a wrong result, no file: it would be read as a complete set
      * of verified results. */
