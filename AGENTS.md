@@ -52,7 +52,11 @@ FlexiBLAS on Debian or Ubuntu; see their CI job steps in
 MKL (`=mkl`) comes from Intel's apt repository: `.github/scripts/install-oneapi-mkl.sh`
 installs it (sudo, several GB). AOCL-BLAS (`=aocl`) has no package: build
 AMD's sources as the `aocl` job does, then `AOCL_ROOT=<its prefix>
-../configure --with-blas-backend=aocl`.
+../configure --with-blas-backend=aocl`. Kokkos Kernels (`=kokkos-kernels`,
+#367) neither: build Kokkos and Kokkos Kernels 5.x with CMake (or
+`spack install kokkos-kernels +openmp`), then `../configure
+--with-blas-backend=kokkos-kernels KokkosKernels_ROOT=<prefix>
+Kokkos_ROOT=<prefix>`.
 
 After changing any `configure.ac`, `Makefile.am` or `src/c/routines.txt`,
 re-run `./autogen.sh` before `../configure`/`make` — stale generated
@@ -158,6 +162,7 @@ the test.
 | | `test_bmb_machine` | the machine probe, run over fake `/proc` and `/sys` trees in `fixtures/machine/` — including the aarch64 CPU string that must never change form, the frequency governor and turbo with the advice they get, and the CPUs the process may use under an affinity and cgroup quotas — and over trees it generates for what kernels rarely write: cache sizes in bytes, M and G, a missing file, an empty governor, malformed CPU lists and `cpu.max` lines, an affinity listed or, longer than its field, left out, a cgroup path too long, a turbo switch reading neither 0 nor 1, cgroup v1 lines only, each read as unknown; the first processor's name, eight caches at most, sixteen governors at most, those that do not fit left out whole; the last-level cache, an instruction cache above it not taken, nor a lower level listed after it |
 | | `test_bmb_star` | the CPUs `--star` pins its instances to, over generated sysfs trees: the first of each core in the affinity, whether its threads are numbered side by side or a core apart, only the affinity's, no more than asked for; `thread_siblings_list` before Linux 5.6, a CPU whose core cannot be read a core of its own, and one whose core holds a CPU chosen passed over even when that one's list was unreadable; an affinity that is not a CPU list, none; outside an instance, nothing to agree on; the list of the CPUs the results give, consecutive ones as a range ("0-3,8"), what does not fit its buffer left out whole |
 | | `fuzz_bmb_options` | the parser on inputs nobody wrote: a libFuzzer target (an argv per input, split on NUL bytes) that holds whatever the parser accepts to what the benchmarks rely on — points between 1 and the size ceiling, at most 256, a printable label, the output format a `.json` file implies, an alignment `posix_memalign()` takes, a padding that keeps a size within an `int`, times and a spread within their bounds — and `bmb_range_describe` to its buffer; here it replays its seed corpus (`fuzz/bmb_options/`), and the `fuzz` CI job fuzzes it with ClusterFuzzLite |
+| | `test_kokkos_cblas` | (kokkos-kernels only; its source is in `src/c/kokkos`) the CBLAS layer over KokkosBlas against plain loops: its views end where n does, each thread count on an instance of exactly that many threads, and the version string names both versions, the execution space and the TPLs |
 | | `test_netlib_cblas` | (netlib only; its source is in `src/c/netlib`) the row-major → column-major shim against naive references, and what only column-major calls pass through as is (a lower triangle, the right side, a conjugate transpose) against the same call row-major on the same memory; a unit diagonal |
 | `src/c` | `test_bmb_verify.sh` | every benchmark passes `--verify` at several sizes, shapes and thread counts, in both storage orders where it has a matrix, padded or not (`--ld-pad`), GEMM with a K of its own (`-K`), every combination of the arguments each routine takes (`--trans`, `--uplo`, `--side`, `--diag`; gemmt's two `--trans` with either `--uplo`), an extension the library lacks passed over, a known bug of the library's (`bmb_known_wrong`: OpenBLAS's gemmt before 0.3.30) required to be caught as such rather than to pass, and each one's check catches a corrupted result: exit 2, a message, no results file; and, for every routine that updates its operands, the check fails when its call is skipped (`BMB_VERIFY_SKIP`, #239); a run with no option is checked, one with `-C` is not |
 | | `test_bmb_threads_env.sh` | the thread-count environment variables of the backend built (read from `config.h`), in its order: used without `-t`, overridden by `-t` with a warning when they disagree, ignored with a warning when not a number of threads (down to one too large for an `unsigned long`), another backend's not read, a `-t` list never equal to one; the count checked in the table and the JSON; more threads than the CPUs the process may use warned about, in whatever order `-t` gives them, one CPU in the singular |
@@ -208,7 +213,7 @@ groff or `man`, `test_man_html.sh` without mandoc, `test_editorconfig.sh`
 and `test_doc_links.sh` outside a git checkout, `test_actions_pinned.sh`
 without `.github/`, `test_spack_repo_index.sh` without the index, `test_configure_paths.sh` in a source tree configured
 in place, `test_bmb_alloc_failures.sh` under AddressSanitizer (the
-`sanitizers` job), `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it; `test_netlib_cblas` is only built for Netlib. Every
+`sanitizers` job), `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it, and, under a backend with only some of the routines (Kokkos Kernels, #367), each routine it lacks and the tests of the harness that need one (`bmb_needs`); `test_netlib_cblas` is only built for Netlib, `test_kokkos_cblas` for Kokkos Kernels. Every
 other test runs anywhere. The mandoc lint is left out, with a
 note in the log, where mandoc is not installed. `BMB_MAN_STRICT=1` turns
 each of those into a failure — the `man` CI job sets it.
@@ -251,6 +256,8 @@ src/c/common/    # bmb_options (CLI parsing), bmb_bench (sweep/timing driver),
                  # fuzz_bmb_options.c, the parser's fuzz target, and fuzz/,
                  # its seed corpus and dictionary
 src/c/netlib/    # the CBLAS shim over Netlib's Fortran BLAS, and its test
+src/c/kokkos/    # the CBLAS layer over KokkosBlas (C++), its stubs for
+                 # the routines it lacks, and its test
 src/c/mkl/       # the cblas.h MKL lacks, over its mkl_cblas.h
 src/c/level<N>/  # the sources of the families (bmb_<family>.c, one for
                  # all its precisions, #166) and the level-wide tests; a

@@ -75,22 +75,25 @@ echo "ok   the fill in the JSON, pattern by default"
 
 # The values change with the fill, and random's are the same from run to
 # run: dgemm's verify message, made to fail, gives the reference of an
-# element, computed from the operands.
-element() {
-    # Caught, exit 2; a run that passed has no element, and fails below.
-    BMB_VERIFY_CORRUPT=1 level3/double/bmb_dgemm -x 0 -w 0 -i 1 -m 8 "$@" >/dev/null 2>"$T/wrong" && return 0
-    sed -n 's/.* where \([^ ]*\) was expected.*/\1/p' "$T/wrong"
-}
-p=$(element --fill pattern)
-r1=$(element --fill random)
-r2=$(element --fill random)
-s=$(element --fill subnormal)
-[ -n "$p" ] && [ -n "$r1" ] && [ -n "$s" ] || fail "dgemm: no element in the messages ($p, $r1, $s)"
-[ "$p" != "$r1" ] || fail "dgemm: random gives the pattern's result, $p"
-[ "$r1" = "$r2" ] || fail "dgemm: random gives $r1, then $r2"
-awk -v s="$s" 'BEGIN { exit !(s != 0 && s < 1e-300 && s > -1e-300) }' </dev/null \
-    || fail "dgemm --fill subnormal: an element of $s"
-echo "ok   dgemm: random's values differ from the pattern's and repeat; subnormal's are tiny"
+# element, computed from the operands. Where the backend gives dgemm
+# (#367).
+if ! bmb_missing dgemm; then
+    element() {
+        # Caught, exit 2; a run that passed has no element, and fails below.
+        BMB_VERIFY_CORRUPT=1 level3/double/bmb_dgemm -x 0 -w 0 -i 1 -m 8 "$@" >/dev/null 2>"$T/wrong" && return 0
+        sed -n 's/.* where \([^ ]*\) was expected.*/\1/p' "$T/wrong"
+    }
+    p=$(element --fill pattern)
+    r1=$(element --fill random)
+    r2=$(element --fill random)
+    s=$(element --fill subnormal)
+    [ -n "$p" ] && [ -n "$r1" ] && [ -n "$s" ] || fail "dgemm: no element in the messages ($p, $r1, $s)"
+    [ "$p" != "$r1" ] || fail "dgemm: random gives the pattern's result, $p"
+    [ "$r1" = "$r2" ] || fail "dgemm: random gives $r1, then $r2"
+    awk -v s="$s" 'BEGIN { exit !(s != 0 && s < 1e-300 && s > -1e-300) }' </dev/null \
+        || fail "dgemm --fill subnormal: an element of $s"
+    echo "ok   dgemm: random's values differ from the pattern's and repeat; subnormal's are tiny"
+fi
 
 # Anything else, refused.
 status=0

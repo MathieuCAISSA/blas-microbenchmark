@@ -26,11 +26,11 @@ sudo make install</pre>
 <h2 id="library">Choosing the BLAS library</h2>
 <p>Without an option, <code>configure</code> looks for a library with a CBLAS interface, OpenBLAS first. <code>--with-blas-backend</code> names one:</p>
 <pre>./configure --with-blas-backend=blis</pre>
-<p>The choices are <code>openblas</code>, <code>blis</code>, <code>aocl</code>, <code>mkl</code>, <code>nvpl</code>, <code>armpl</code>, <code>netlib</code> and <code>flexiblas</code>; <a href="backends.html">The BLAS libraries</a> says where each is looked for, and how its threads are set. To measure several, build once per library, each in its own directory:</p>
+<p>The choices are <code>openblas</code>, <code>blis</code>, <code>aocl</code>, <code>mkl</code>, <code>nvpl</code>, <code>armpl</code>, <code>netlib</code>, <code>flexiblas</code> and <code>kokkos-kernels</code>; <a href="backends.html">The BLAS libraries</a> says where each is looked for, and how its threads are set. To measure several, build once per library, each in its own directory:</p>
 <pre>mkdir build-blis &amp;&amp; cd build-blis
 ../configure --with-blas-backend=blis
 make</pre>
-<p>A library outside the usual places is found through the variables a module sets (<code>OPENBLAS_ROOT</code>, <code>BLIS_INCDIR</code>, <code>MKLROOT</code>, <code>AOCL_ROOT</code>, …), or named on the command line, which wins over everything else:</p>
+<p>A library outside the usual places is found through the variables a module sets (<code>OPENBLAS_ROOT</code>, <code>BLIS_INCDIR</code>, <code>MKLROOT</code>, <code>AOCL_ROOT</code>, <code>KokkosKernels_ROOT</code>, …), or named on the command line, which wins over everything else:</p>
 <pre>./configure --with-blas-backend=openblas --with-blas-incpath=/opt/openblas/include --with-blas-libpath=/opt/openblas/lib</pre>
 
 <h2 id="where">Where it goes</h2>

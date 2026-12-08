@@ -2,13 +2,18 @@
 # The --output files are not covered by the per-routine smoke tests, which
 # only look at stdout. dgemm is the routine used here because its
 # "Matrix dim1 (M=K)" label is the one that exercises the CSV column-name
-# rewriting hardest.
+# rewriting hardest. A backend without dgemm or dtrsm (#367) skips it:
+# the other backends' builds run it.
 set -e
+# bmb_missing: a routine this build's backend does not give.
+. "${srcdir:-.}/test_helper.sh"
 
 fail() {
     echo "FAIL: $*"
     exit 1
 }
+
+bmb_needs dgemm dtrsm ddot
 
 level3/double/bmb_dgemm -x 0 -i 1 -m 8 -M 8 -o fmt.csv -f csv >/dev/null || fail "the csv run failed"
 

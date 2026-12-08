@@ -1,8 +1,8 @@
 #!/bin/sh
 # The kernels the library's dispatch chose at run time (#162), for the
 # backend built (read from config.h): OpenBLAS's core, BLIS's and
-# AOCL-BLAS's configuration, MKL's code branch, in -V, the text and the
-# JSON, the same in all three; what the library is told to choose, when
+# AOCL-BLAS's configuration, MKL's code branch, Kokkos Kernels'
+# execution space, in -V, the text and the JSON, the same in all three; what the library is told to choose, when
 # it can be told (OPENBLAS_CORETYPE on a DYNAMIC_ARCH OpenBLAS,
 # MKL_ENABLE_INSTRUCTIONS on an Intel CPU), is what is recorded; nothing
 # for a library that does not say (Netlib, NVPL, ArmPL, FlexiBLAS).
@@ -35,9 +35,14 @@ kernels() {
     echo "$t"
 }
 
-if has HAVE_OPENBLAS_GET_CORENAME || has HAVE_BLI_ARCH_QUERY_ID || has HAVE_MKL_CBWR_GET_AUTO_BRANCH; then
+if has HAVE_OPENBLAS_GET_CORENAME || has HAVE_BLI_ARCH_QUERY_ID || has HAVE_MKL_CBWR_GET_AUTO_BRANCH \
+    || has BMB_BACKEND_KOKKOS_KERNELS; then
     k=$(kernels)
     test -n "$k" || fail "the library can say which kernels it chose, and nothing was recorded"
+    # Kokkos Kernels' execution space, of those the CPU has (#367).
+    if has BMB_BACKEND_KOKKOS_KERNELS; then
+        case $k in OpenMP | Serial | Threads | HPX) ;; *) fail "Kokkos's execution space recorded as '$k'" ;; esac
+    fi
     # MKL's branch by its name, AUTO on a CPU MKL names none for (#187).
     if has HAVE_MKL_CBWR_GET_AUTO_BRANCH; then
         case $k in "branch "*) fail "MKL's branch recorded as a number, $k: one constant is not named" ;; esac

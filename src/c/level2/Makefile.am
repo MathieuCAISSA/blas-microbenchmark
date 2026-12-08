@@ -167,6 +167,8 @@ ROUTINE_TESTS = \
 
 # Minimalistic smoke tests (small matrices, 1 warmup + 2 timed iterations).
 TESTS = $(ROUTINE_TESTS)
+# test_helper.sh reads config.h for the routines a backend lacks (#367).
+AM_TESTS_ENVIRONMENT = top_builddir='$(top_builddir)'; export top_builddir;
 
 EXTRA_DIST = $(TESTS)
 

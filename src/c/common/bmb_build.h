@@ -58,10 +58,17 @@ unsigned int bmb_build_int_bits(void);
  * after config.h) rather than test a pointer each coverage job would
  * only find one way. */
 #if defined(HAVE_OPENBLAS_GET_CORENAME) || defined(HAVE_BLI_ARCH_QUERY_ID) \
-    || defined(HAVE_MKL_CBWR_GET_AUTO_BRANCH)
+    || defined(HAVE_MKL_CBWR_GET_AUTO_BRANCH) || defined(BMB_BACKEND_KOKKOS_KERNELS)
 #define BMB_BUILD_HAS_KERNELS 1
 const char *bmb_build_kernels(void);
 #endif
+
+/* NULL where this build's backend gives routine; otherwise what it lacks,
+ * for the message of a benchmark that measures nothing: a backend with
+ * only some of the routines, Kokkos Kernels' layer (#367), lists the
+ * others in BMB_BACKEND_MISSING. A name that is no routine of
+ * routines.txt, a test's, is never missing. */
+const char *bmb_build_missing(const char *routine);
 
 /* The compiler the benchmarks were built with, "gcc 13.3.0", and the
  * CFLAGS configure ended with: what the run block of a result names
