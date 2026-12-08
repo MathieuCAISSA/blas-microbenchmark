@@ -78,9 +78,10 @@ bmb_known_wrong() {
     kw_backend=`"$kw_prog" --version 2>/dev/null | sed -n 's/^BLAS backend: //p'`
     # Kokkos Kernels' trmm ignores --diag U and multiplies by the stored
     # diagonal (kokkos/kokkos-kernels#3432, reported from here, #369): in
-    # every version so far, 5.3.1 the latest.
+    # every version so far, 5.3.1 the latest. Its own kernel's bug: with a
+    # TPL, every trmm goes to the library (#370), which gets it right.
     case $kw_backend in
-        "kokkos-kernels (Kokkos Kernels "*)
+        "kokkos-kernels (Kokkos Kernels "*", no TPL)")
             case $kw_r in ?trmm) ;; *) return 0 ;; esac
             kw_diag=N
             while [ $# -gt 0 ]; do

@@ -36,6 +36,8 @@ typedef struct {
     unsigned int copies; /* --cache cold: the copies of the operands rotated over */
     unsigned int samples; /* the samples taken: -i, or more with -T and -e (#164) */
     size_t set;          /* --input (#336): the set of files measured */
+    unsigned int path;   /* BMB_BUILD_PATH_* bits its calls took, where a
+                          * backend has more than one path (#370); 0 */
 } bmb_result_row_t;
 
 /* --input (#336): a file an operand was read from. */

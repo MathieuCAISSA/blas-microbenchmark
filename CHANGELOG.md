@@ -27,6 +27,11 @@ releases with the same major version can be compared and read by the same
   `--version` and every result give both versions, the execution space,
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
   recorded with the other thread variables.
+  Every result says which path its calls took (#370): `# path: native`,
+  Kokkos Kernels' own kernels, or `via OpenBLAS 0.3.26`, the library its
+  TPL hands them to; watched on a call outside the timing, as a TPL hands
+  some calls back (zher with a row-major matrix). `bmb_report` keeps the
+  paths apart, as series and as histories, named after them.
 
 - A guide to Kokkos Kernels on the site (#381): what is measured, its
   own kernels or the BLAS its TPL hands the calls to, how to build each,

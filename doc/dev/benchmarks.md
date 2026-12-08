@@ -512,7 +512,8 @@ fixed for 0.3.35: its upper bound goes in once 0.3.35 is out and tested,
 #332). A development build, `0.3.34.dev`, counts as the release it
 leads to. Kokkos Kernels' trmm ignores `--diag U` and multiplies by the
 stored diagonal, in every version so far (kokkos/kokkos-kernels#3432,
-reported from here, #369): no bound yet. A bug nobody has reported upstream is
+reported from here, #369): no bound yet; its own kernel only, a build
+with a TPL handing every trmm to the library (#370). A bug nobody has reported upstream is
 reported first; it does not go in the list to make CI green.
 
 ## Known measurement limitations

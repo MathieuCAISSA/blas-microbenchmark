@@ -217,6 +217,34 @@ static void bmb_print_run(FILE *out, const bmb_result_set_t *rs, const bmb_machi
  * results file that does not name the library it measured is close to
  * useless a month later, which is a pity for a project whose purpose is
  * comparing libraries. */
+#if defined(BMB_BUILD_HAS_PATH)
+/* The paths the rows' calls took, as bits; 0 before any row. */
+static unsigned int bmb_print_paths(const bmb_result_set_t *rs)
+{
+    unsigned int paths = 0;
+    size_t i;
+
+    for (i = 0; i < rs->count; i++) {
+        paths |= rs->rows[i].path;
+    }
+    return paths;
+}
+#endif
+
+void bmb_print_path(FILE *out, const bmb_result_set_t *rs)
+{
+#if defined(BMB_BUILD_HAS_PATH)
+    const unsigned int paths = bmb_print_paths(rs);
+
+    if (paths != 0) {
+        fprintf(out, "# path: %s\n", bmb_build_path(paths));
+    }
+#else
+    (void) out;
+    (void) rs;
+#endif
+}
+
 static void bmb_print_provenance(FILE *out, const bmb_result_set_t *rs)
 {
     const char *blas = bmb_build_blas_version();
@@ -232,6 +260,7 @@ static void bmb_print_provenance(FILE *out, const bmb_result_set_t *rs)
 #if defined(BMB_BUILD_HAS_KERNELS)
     fprintf(out, "# kernels: %s\n", bmb_build_kernels());
 #endif
+    bmb_print_path(out, rs);
     /* Only when it is not what every other build has (#172). */
     if (bmb_build_int_bits() == 64) { /* GCOVR_EXCL_BR_LINE: only in an ILP64 build, which the ilp64 job tests and no coverage job is */
         fprintf(out, "# integers: 64-bit (ILP64)\n"); /* GCOVR_EXCL_LINE: only in an ILP64 build, which the ilp64 job tests and no coverage job is */
@@ -625,6 +654,13 @@ void bmb_print_json(FILE *out, const bmb_result_set_t *rs)
     fprintf(out, "  \"kernels\": ");
     bmb_print_json_string(out, bmb_build_kernels());
     fprintf(out, ",\n");
+#endif
+#if defined(BMB_BUILD_HAS_PATH)
+    if (bmb_print_paths(rs) != 0) {
+        fprintf(out, "  \"path\": ");
+        bmb_print_json_string(out, bmb_build_path(bmb_print_paths(rs)));
+        fprintf(out, ",\n");
+    }
 #endif
     fprintf(out, "  \"blas_int_bits\": %u,\n", bmb_build_int_bits());
     if (rs->input_type != NULL) {
