@@ -326,6 +326,30 @@ reference BLAS, and the benchmark sources do not change:
     `-DKokkosKernels_ENABLE_TPL_LAPACK=OFF`. Its complex rot calls
     `crot_` and `zrot_`, which are LAPACK's: an OpenBLAS built without
     LAPACK (`NO_LAPACK=1`) leaves them undefined, and nothing links.
+  - Measured once (2026-12-08, #370) on the maintainer's laptop: an
+    Intel Core Ultra 7 155U under WSL2, on mains power. Kokkos Kernels
+    5.3.1 with OpenMP, without a TPL and with Ubuntu's OpenBLAS 0.3.26 as
+    its TPL, against that OpenBLAS alone; one run each, `-i 5` (dgemm) or
+    `-i 10`. GFLOP/s for dgemm and dgemv, GB/s for ddot and daxpy:
+
+    | routine, size | threads | native | via OpenBLAS | OpenBLAS |
+    |---|---|---|---|---|
+    | dgemm 1024 | 1 | 7.7 | 59.3 | 63.2 |
+    | dgemm 2048 | 4 | 21.1 | 118.2 | 114.5 |
+    | dgemv 1024 | 1 | 4.3 | 13.2 | 13.8 |
+    | dgemv 1024 | 4 | 10.2 | 54.6 to 57.1 | 53.7 to 58.6 |
+    | ddot 100000 | 4 | 9.6 | 44.6 | 37.1 |
+    | daxpy 100000 | 1 | 10.7 | 14.5 | 12.9 |
+
+    Through the TPL, Kokkos Kernels is OpenBLAS: the two differ by no
+    more than one run differs from the next (dgemv, below), at these
+    sizes: the layer costs nothing measurable there. dgemv at 4 threads
+    first gave 26.6 GFLOP/s through the TPL; two runs more gave 55 for
+    both. Its own kernels are
+    another library: dgemm reaches an eighth of OpenBLAS on one core and
+    a fifth on four; level 1 and 2, a fifth (dgemv on four cores) to four
+    fifths (daxpy on one).
+    A result that does not say its path cannot be read.
 - **Finding it.** Kokkos and Kokkos Kernels 5.x, older series refused:
   `KokkosKernels_ROOT` and `Kokkos_ROOT` (CMake's names, precious to
   `configure`, so a reconfigure keeps them), `KOKKOS_KERNELS_ROOT` and
