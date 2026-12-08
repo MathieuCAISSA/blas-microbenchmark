@@ -43,6 +43,9 @@ elif defined HAVE_FLEXIBLAS_API; then
         flexiblas/netlib*) vars= ;;
         *) vars="OMP_NUM_THREADS" ;;
     esac
+elif defined BMB_BACKEND_KOKKOS_KERNELS; then
+    # Kokkos's own first, then OpenMP's (#367).
+    vars="KOKKOS_NUM_THREADS OMP_NUM_THREADS"
 elif defined HAVE_MKL_DOMAIN_SET_NUM_THREADS; then
     vars="MKL_NUM_THREADS OMP_NUM_THREADS"
 elif defined HAVE_BLI_THREAD_SET_NUM_THREADS; then
@@ -54,7 +57,7 @@ elif defined HAVE_OMP_SET_NUM_THREADS; then
 else
     vars=
 fi
-all="OPENBLAS_NUM_THREADS GOTO_NUM_THREADS BLIS_NUM_THREADS MKL_NUM_THREADS OMP_NUM_THREADS"
+all="OPENBLAS_NUM_THREADS GOTO_NUM_THREADS BLIS_NUM_THREADS MKL_NUM_THREADS KOKKOS_NUM_THREADS OMP_NUM_THREADS"
 unset MKL_DOMAIN_NUM_THREADS
 # Whatever the calling shell has set must not leak into the cases.
 for v in $all; do

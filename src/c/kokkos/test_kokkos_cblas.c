@@ -45,8 +45,8 @@ int main(void)
         ys[i] = (float) y[i];
     }
 
-    check(bmb_kokkos_reserve_threads(4) == 0 || strcmp(bmb_kokkos_space(), "Serial") == 0,
-          "four threads reserved, or refused by a Kokkos with Serial only");
+    check(bmb_kokkos_check_threads(4) == (strcmp(bmb_kokkos_space(), "Serial") == 0 ? -1 : 0),
+          "four threads taken, or refused by a Kokkos with Serial only");
     for (t = 1; t <= (strcmp(bmb_kokkos_space(), "Serial") == 0 ? 1u : 4u); t++) {
         double want = 0.0;
         char what[96];

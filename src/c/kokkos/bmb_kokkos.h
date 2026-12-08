@@ -9,10 +9,10 @@
 extern "C" {
 #endif
 
-/* The most threads a point of this run takes, before the first: the
- * size of Kokkos's thread pool. 0, or -1 when this build cannot run that
- * many (a Kokkos with Serial only has one), with a message. */
-int bmb_kokkos_reserve_threads(unsigned int most);
+/* Before the first point, whether this build can run most threads at
+ * once: 0, or -1 with a message for a Kokkos with Serial only, which
+ * has one. */
+int bmb_kokkos_check_threads(unsigned int most);
 
 /* The threads the next calls take. Kokkos is started on the first call,
  * outside the timing, and finalized at exit. */

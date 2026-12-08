@@ -5,8 +5,9 @@
  * Fortran reference BLAS, so that the benchmark sources do not change.
  * The operands are unmanaged views over the benchmark's own buffers, in
  * host memory. Each call runs on an instance of the host execution space
- * of the thread count bmb_kokkos_set_threads() last gave, and is fenced
- * before it returns, as a CBLAS call has finished when it returns.
+ * of the thread count bmb_kokkos_set_threads() last gave, which uses that
+ * many threads whatever Kokkos started with, and is fenced before it
+ * returns, as a CBLAS call has finished when it returns.
  *
  * A routine KokkosBlas lacks is missing from this backend (BMB_BACKEND_
  * MISSING, configure.ac): its benchmark exits 77 before any call, and
@@ -36,8 +37,7 @@ using Unmanaged = Kokkos::MemoryTraits<Kokkos::Unmanaged>;
 template <typename T>
 using ConstVector = Kokkos::View<const T *, Kokkos::LayoutLeft, Kokkos::HostSpace, Unmanaged>;
 
-/* The pool Kokkos is started with, and the instance calls run on. */
-unsigned int bmb_reserved = 1;
+/* The instance the calls run on. */
 std::unique_ptr<Space> bmb_space;
 
 void bmb_finalize()
@@ -52,12 +52,12 @@ void bmb_finalize()
  * one that is not a count, and decided (bmb_threads.c). Kokkos reads them
  * again as it starts: OpenMP's default count would size its first
  * parallel region, and Kokkos aborts on a KOKKOS_NUM_THREADS it finds
- * invalid. So OpenMP is given the pool's size first, and the variable is
- * hidden from Kokkos while it starts, then put back, for the results'
- * environment line. */
+ * invalid. So OpenMP is given the first point's count first, and the
+ * variable is hidden from Kokkos while it starts, then put back, for the
+ * results' environment line. */
 void bmb_initialize(unsigned int count)
 {
-    const unsigned int pool = count > bmb_reserved ? count : bmb_reserved;
+    const unsigned int pool = count > 0 ? count : 1;
     const char *env = std::getenv("KOKKOS_NUM_THREADS");
     const std::string saved = env != nullptr ? env : "";
 
@@ -101,10 +101,10 @@ T bmb_dot(int n, const T *x, int incx, const T *y, int incy, const char *name)
 
 extern "C" {
 
-int bmb_kokkos_reserve_threads(unsigned int most)
+int bmb_kokkos_check_threads(unsigned int most)
 {
 #if defined(KOKKOS_ENABLE_OPENMP) || defined(KOKKOS_ENABLE_THREADS)
-    bmb_reserved = most > 0 ? most : 1;
+    (void) most;
     return 0;
 #else
     if (most > 1) {
@@ -121,7 +121,7 @@ void bmb_kokkos_set_threads(unsigned int count)
         bmb_initialize(count);
     }
 #if defined(KOKKOS_ENABLE_OPENMP)
-    /* An instance of count threads, out of the pool. */
+    /* An instance of count threads, whatever the pool Kokkos started with. */
     bmb_space = std::make_unique<Space>(static_cast<int>(count));
 #else
     bmb_space = std::make_unique<Space>();

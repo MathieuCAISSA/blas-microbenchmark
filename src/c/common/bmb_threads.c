@@ -16,9 +16,9 @@
  * reconcile. */
 #elif defined(BMB_BACKEND_KOKKOS_KERNELS)
 /* Kokkos Kernels (#367): each call runs on an instance of the count's
- * threads, out of the pool Kokkos was started with. Kokkos's own variable
+ * threads. Kokkos's own variable
  * first, then OpenMP's, which its OpenMP backend reads when the first is
- * unset. */
+ * unset. Kokkos starts on the first point, outside the timing. */
 #include "../kokkos/bmb_kokkos.h"
 #define BMB_THREAD_ENV_VARS "KOKKOS_NUM_THREADS", "OMP_NUM_THREADS"
 #elif defined(HAVE_FLEXIBLAS_API)
@@ -174,7 +174,7 @@ void bmb_threads_resolve(bmb_options_t *opts)
 #endif
 }
 
-int bmb_threads_reserve(const bmb_options_t *opts)
+int bmb_threads_can_run(const bmb_options_t *opts)
 {
 #if defined(BMB_BACKEND_KOKKOS_KERNELS)
     size_t most = 1;
@@ -185,7 +185,7 @@ int bmb_threads_reserve(const bmb_options_t *opts)
             most = opts->thread_count.values[i];
         }
     }
-    return bmb_kokkos_reserve_threads((unsigned int) most);
+    return bmb_kokkos_check_threads((unsigned int) most);
 #else
     (void) opts;
     return 0;

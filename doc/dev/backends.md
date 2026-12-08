@@ -262,14 +262,14 @@ reference BLAS, and the benchmark sources do not change:
   which every benchmark links, are stubs that abort if one ever runs
   (`bmb_kokkos_missing.c`). #368 and #369 move routines from one list to
   the other.
-- **Threads.** Kokkos sizes its pool once, when it starts. Before the
-  first point, `bmb_threads_reserve()` gives it the most `-t` asks for,
-  and Kokkos starts on the first `bmb_threads_set()`, in the process
-  that measures, after `--star`'s fork, outside the timing. Each point's
-  calls then run on a `Kokkos::OpenMP` instance of exactly its count, out
-  of that pool. Without `-t`, `KOKKOS_NUM_THREADS`, then
+- **Threads.** Kokkos starts on the first `bmb_threads_set()`, in the
+  process that measures, after `--star`'s fork, outside the timing. Each
+  point's calls run on a `Kokkos::OpenMP` instance of exactly its count,
+  which uses that many threads whatever Kokkos started with (seen with
+  `omp_get_thread_num()`). Without `-t`, `KOKKOS_NUM_THREADS`, then
   `OMP_NUM_THREADS`, as Kokkos reads them. A Kokkos with Serial only
-  refuses `-t` above 1. `Kokkos::finalize()` runs at exit.
+  refuses `-t` above 1, before the first point
+  (`bmb_threads_can_run()`). `Kokkos::finalize()` runs at exit.
 - **Provenance.** The version string is `Kokkos Kernels 5.3.1, Kokkos
   5.3.1, OpenMP, no TPL`: both versions, the execution space, and the
   third-party library Kokkos Kernels hands its calls to, if any (#370).
