@@ -1,0 +1,87 @@
+/* Checks the Kokkos Kernels backend's CBLAS layer (#367) against plain
+ * loops: its views over the caller's buffers, which a wrong size or
+ * pointer would read past or short of without crashing; each thread
+ * count, on an instance of exactly that many threads, as -t asks; and
+ * the provenance every result records: the versions, the execution
+ * space, the TPLs. The routines follow as #368 and #369 add them. */
+
+#include <config.h>
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "bmb_kokkos.h"
+#include "cblas.h"
+
+enum { N = 1001 };
+
+static int failures;
+
+/* Exact values here, compared without == (CodeQL's cpp/equality-on-floats). */
+static int same(double got, double want)
+{
+    return fabs(got - want) <= 0.0;
+}
+
+static void check(int ok, const char *what)
+{
+    printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+    failures += !ok;
+}
+
+int main(void)
+{
+    static double x[N], y[N];
+    static float xs[N], ys[N];
+    const char *version;
+    unsigned int t;
+    int i;
+
+    /* Exact in either precision: small integers, and sums of them. */
+    for (i = 0; i < N; i++) {
+        x[i] = (double) (i % 7 - 3);
+        y[i] = (double) (i % 5 - 2);
+        xs[i] = (float) x[i];
+        ys[i] = (float) y[i];
+    }
+
+#if defined(BMB_ONE_THREAD)
+    check(bmb_kokkos_check_threads(4) == -1 && bmb_kokkos_check_threads(1) == 0,
+          "a Kokkos without OpenMP: four threads refused, one taken");
+#else
+    check(bmb_kokkos_check_threads(4) == 0 && strcmp(bmb_kokkos_space(), "OpenMP") == 0,
+          "a Kokkos with OpenMP: four threads taken");
+#endif
+    for (t = 1; t <= (bmb_kokkos_check_threads(4) == 0 ? 4u : 1u); t++) {
+        double want = 0.0;
+        char what[96];
+
+        for (i = 0; i < N; i++) {
+            want += x[i] * y[i];
+        }
+        bmb_kokkos_set_threads(t);
+        snprintf(what, sizeof(what), "%u thread(s): an instance of that many", t);
+        check(bmb_kokkos_concurrency() == (int) t, what);
+        snprintf(what, sizeof(what), "%u thread(s): ddot and sdot of %d elements, as a loop gives", t, N);
+        check(same(cblas_ddot(N, x, 1, y, 1), want) && same(cblas_sdot(N, xs, 1, ys, 1), want), what);
+        /* A view of n elements, no more: the last one changes the sum. */
+        check(same(cblas_ddot(N - 1, x, 1, y, 1), want - x[N - 1] * y[N - 1]) && cblas_ddot(0, x, 1, y, 1) == 0.0,
+              "ddot of N - 1 and of 0 elements: the view ends where n does");
+    }
+
+    version = bmb_kokkos_version();
+    check(strncmp(version, "Kokkos Kernels 5.", 17) == 0 && strstr(version, ", Kokkos 5.") != NULL
+              && strstr(version, bmb_kokkos_space()) != NULL
+              && (strstr(version, "no TPL") != NULL || strstr(version, "TPL ") != NULL),
+          "the version names Kokkos Kernels 5, Kokkos 5, the execution space and the TPLs");
+    printf("     %s\n", version);
+
+    if (failures != 0) {
+        printf("%d check(s) failed\n", failures);
+        return 1;
+    }
+    printf("all checks passed\n");
+    return 0;
+}

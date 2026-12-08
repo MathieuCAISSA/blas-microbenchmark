@@ -9,8 +9,11 @@
 # refused, never ignored: the run stops with a message naming it. The run
 # still
 # succeeds. Where the option does apply, there is no such warning. Tiny
-# sizes only.
+# sizes only. A backend without the routines it runs skips it (#367).
 set -e
+# bmb_needs: the routines this test runs, which the backend must give.
+. "${srcdir:-.}/test_helper.sh"
+bmb_needs ddot dspmv dtpsv dgemv dtrsv dsyrk dgemm zherk zsyrk dsymv dtrsm dsymm dsyr
 
 T=ignored-test.d
 

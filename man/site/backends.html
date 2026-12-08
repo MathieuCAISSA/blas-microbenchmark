@@ -7,12 +7,12 @@
 <tr><td>OpenBLAS (default)</td><td><code>openblas</code></td><td><code>^openblas</code></td><td><code>OPENBLAS_NUM_THREADS</code>, <code>GOTO_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>BLIS</td><td><code>blis</code></td><td><code>^blis</code></td><td><code>BLIS_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>AMD AOCL-BLAS</td><td><code>aocl</code></td><td><code>^amdblis</code></td><td><code>BLIS_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
-<tr><td>AMD AOCL-BLAS</td><td>yes</td><td>yes (as <code>gemmtr</code>)</td><td>no</td></tr>
 <tr><td>Intel MKL</td><td><code>mkl</code></td><td><code>^intel-oneapi-mkl</code></td><td><code>MKL_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>NVIDIA NVPL (aarch64)</td><td><code>nvpl</code></td><td><code>^nvpl-blas</code></td><td><code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>Arm ArmPL (aarch64)</td><td><code>armpl</code></td><td><code>^armpl-gcc</code></td><td><code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>Netlib reference BLAS</td><td><code>netlib</code></td><td><code>^netlib-lapack</code></td><td>none: single-threaded</td></tr>
 <tr><td>FlexiBLAS</td><td><code>flexiblas</code></td><td><code>^flexiblas</code></td><td>those of the library it loaded</td></tr>
+<tr><td>Kokkos Kernels (CPU, some routines)</td><td><code>kokkos-kernels</code></td><td>—</td><td><code>KOKKOS_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
 </table>
 <p>Whatever the library, <code>-t</code> sets the thread count through its own interface, and wins over these variables. Each result records the library, and its own version string where it has one (<code>openblas (OpenBLAS 0.3.26 …)</code>, <code>aocl (AOCL-BLAS 5.3.2 Build …)</code>).</p>
 
@@ -47,6 +47,11 @@
 <pre>FLEXIBLAS=OPENBLAS-OPENMP bmb_dgemm -m 512:2048 -o openblas.json
 FLEXIBLAS=BLIS-OPENMP bmb_dgemm -m 512:2048 -o blis.json</pre>
 
+<h2 id="kokkos">Kokkos Kernels</h2>
+<p>The BLAS of Kokkos, <code>KokkosBlas</code>, which codes written on Kokkos (Trilinos, many DOE applications) call rather than a vendor BLAS. Version 5.x, run on the CPU through OpenMP or Serial, with the threads <code>-t</code> gives. It has no C interface, so the benchmarks bring one, as for Netlib; the routines it does not have measure nothing and exit 77. <code>--version</code> and every result give both versions and the execution space. Neither Kokkos nor Kokkos Kernels is packaged recently enough by Debian or Ubuntu: build them with CMake, or with Spack, and point <code>configure</code> at them.</p>
+<pre>spack install kokkos-kernels +openmp
+./configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT=$(spack location -i kokkos-kernels) Kokkos_ROOT=$(spack location -i kokkos)</pre>
+
 <div class="callout"><p>GPU libraries (cuBLAS, rocBLAS, MAGMA, …) are planned for 2.0: see the <a href="https://github.com/users/MathieuCAISSA/projects/2">project</a>.</p></div>
 
 <h2 id="extensions">What each library adds</h2>
@@ -60,6 +65,7 @@ FLEXIBLAS=BLIS-OPENMP bmb_dgemm -m 512:2048 -o blis.json</pre>
 <tr><td>NVIDIA NVPL</td><td>yes</td><td>yes</td><td>no</td></tr>
 <tr><td>ArmPL</td><td>yes</td><td>yes</td><td>yes</td></tr>
 <tr><td>Netlib</td><td>no</td><td>no</td><td>no</td></tr>
+<tr><td>Kokkos Kernels</td><td>no</td><td>no</td><td>no</td></tr>
 </table>
 <p>Ubuntu's OpenBLAS package is built without bfloat16, and its 0.3.26 does not declare <code>gemmt</code>. Some OpenBLAS versions compute some of these wrong; <code>--verify</code> stops on them, and <a href="blas-microbenchmark.html">the manual</a> says which.</p>
 

@@ -1,5 +1,6 @@
 AM_CPPFLAGS = -I$(top_builddir) $(BMB_CBLAS_CPPFLAGS)
 AM_CFLAGS = $(BMB_WARN_CFLAGS) $(BMB_FP_CFLAGS)
+AM_CXXFLAGS = $(BMB_WARN_CFLAGS) $(BMB_FP_CFLAGS) $(BMB_KOKKOS_CXXFLAGS)
 
 noinst_LIBRARIES = libbmbcommon.a
 
@@ -93,11 +94,25 @@ test_netlib_cblas_SOURCES = ../netlib/test_netlib_cblas.c
 test_netlib_cblas_LDADD = libbmbcommon.a
 endif
 
+# Kokkos Kernels (#367) has no CBLAS interface: this backend brings one,
+# in C++, over KokkosBlas, and stubs for the routines it does not give.
+if BLAS_BACKEND_KOKKOS_KERNELS
+libbmbcommon_a_SOURCES += ../kokkos/bmb_kokkos_cblas.cpp ../kokkos/bmb_kokkos_missing.c \
+	../kokkos/bmb_kokkos.h ../kokkos/cblas.h
+
+# Its views over the benchmark's buffers, its thread counts and its
+# provenance, checked against plain loops.
+check_PROGRAMS += test_kokkos_cblas
+test_kokkos_cblas_SOURCES = ../kokkos/test_kokkos_cblas.c
+test_kokkos_cblas_LDADD = libbmbcommon.a
+endif
+
 TESTS = $(check_PROGRAMS)
 
 # Listed unconditionally so `make dist` ships them whatever this build was
 # configured for.
-EXTRA_libbmbcommon_a_SOURCES = ../netlib/bmb_netlib_cblas.c ../netlib/cblas.h
+EXTRA_libbmbcommon_a_SOURCES = ../netlib/bmb_netlib_cblas.c ../netlib/cblas.h \
+	../kokkos/bmb_kokkos_cblas.cpp ../kokkos/bmb_kokkos_missing.c ../kokkos/bmb_kokkos.h ../kokkos/cblas.h
 MACHINE_FIXTURES = \
 	fixtures/machine/README \
 	fixtures/machine/aarch64/proc/cpuinfo \
@@ -172,4 +187,4 @@ FUZZ_CORPUS = \
 	fuzz/bmb_options/verify \
 	fuzz/bmb_options/version
 
-EXTRA_DIST = ../netlib/test_netlib_cblas.c ../mkl/cblas.h $(MACHINE_FIXTURES) $(FUZZ_CORPUS)
+EXTRA_DIST = ../netlib/test_netlib_cblas.c ../kokkos/test_kokkos_cblas.c ../mkl/cblas.h $(MACHINE_FIXTURES) $(FUZZ_CORPUS)

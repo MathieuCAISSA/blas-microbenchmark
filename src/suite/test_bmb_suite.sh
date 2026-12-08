@@ -222,12 +222,13 @@ while read -r r _ p; do
     grep -q "^  \"routine\": \"$r\",$" "$j" || fail "$j is not $r's"
 done <"$T/table"
 grep -q '"dim1": 64,' "$T/results/ddot.json" || fail "ddot was not run at the profile's size"
-grep -q '"dim2": 2,' "$T/results/dgbmv.json" || fail "dgbmv was not run with its own line of the profile"
-grep -q '"dim2": 16,' "$T/results/dgemv.json" || fail "dgemv was not run at level 2's size"
-grep -q '"dim1": 8,' "$T/results/zgemm.json" || fail "zgemm was not run at level 3's size"
+# Where the backend gives them (#367).
+bmb_missing dgbmv || grep -q '"dim2": 2,' "$T/results/dgbmv.json" || fail "dgbmv was not run with its own line of the profile"
+bmb_missing dgemv || grep -q '"dim2": 16,' "$T/results/dgemv.json" || fail "dgemv was not run at level 2's size"
+bmb_missing zgemm || grep -q '"dim1": 8,' "$T/results/zgemm.json" || fail "zgemm was not run at level 3's size"
 grep -q "^bmb_suite: ztrsm ($n/$n)\$" "$T/err" || fail "no progress line for the last one: $(tail -3 "$T/err")"
 test "$(ls "$T/results" | wc -l)" = $((2 * n - skipped)) || fail "more in $T/results than a JSON and a log a routine"
-pass "every benchmark ($n) run with the profile file, a JSON and a log each, a progress line each, $skipped skipped (an extension the library lacks) or failed (its known bugs:${known:- none})"
+pass "every benchmark ($n) run with the profile file, a JSON and a log each, a progress line each, $skipped skipped (a routine the library lacks) or failed (its known bugs:${known:- none})"
 
 ../report/bmb_report "$T/results" >"$T/report.html" 2>"$T/err" || fail "bmb_report refused the directory: $(cat "$T/err")"
 test "$(grep -c 'class="bmb-result"' "$T/report.html")" = $((n - skipped)) || fail "the report does not hold the $((n - skipped)) results"

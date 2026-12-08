@@ -274,10 +274,17 @@ Chosen when building, and each one built and tested in CI:
 | ArmPL *(aarch64)* | `--with-blas-backend=armpl` | `^armpl-gcc` |
 | Netlib reference | `--with-blas-backend=netlib` | `^netlib-lapack` |
 | FlexiBLAS | `--with-blas-backend=flexiblas` | `^flexiblas` |
+| Kokkos Kernels *(CPU, some routines)* | `--with-blas-backend=kokkos-kernels` | — |
 
 With FlexiBLAS, one build measures every library it can load
 (`FLEXIBLAS=BLIS-OPENMP bmb_dgemm …`), each its own series in the report.
 Fedora packages it; Debian and Ubuntu do not.
+
+Kokkos Kernels (5.x) runs its BLAS, `KokkosBlas`, on the CPU through
+OpenMP, with the threads `-t` gives, or Serial, on one; point `configure` at it
+with `KokkosKernels_ROOT=… Kokkos_ROOT=…`. The routines it does not
+have yet skip (exit 77); `--version` says which execution space and
+versions were used.
 
 `--enable-ilp64` builds against OpenBLAS's or MKL's 64-bit integer
 interface (ILP64), where a vector may hold more than 2^31 elements; the

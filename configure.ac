@@ -12,6 +12,9 @@ dnl -----------------------------------------------------------------------
 dnl Compiler
 dnl -----------------------------------------------------------------------
 AC_PROG_CC
+dnl C++ only for the Kokkos Kernels backend's layer (#367); probed always,
+dnl as automake needs it for a C++ source in any conditional.
+AC_PROG_CXX
 AC_PROG_RANLIB
 AM_PROG_AR
 
@@ -157,14 +160,14 @@ AC_DEFUN([BMB_USER_PATHS], [
 ])
 
 AC_ARG_WITH([blas-backend],
-  [AS_HELP_STRING([--with-blas-backend=auto|openblas|blis|aocl|netlib|nvpl|armpl|flexiblas|mkl],
+  [AS_HELP_STRING([--with-blas-backend=auto|openblas|blis|aocl|netlib|nvpl|armpl|flexiblas|mkl|kokkos-kernels],
     [BLAS backend to build against (default: auto, i.e. search for any CBLAS-compatible library on the default paths)])],
   [bmb_blas_backend="$withval"],
   [bmb_blas_backend=auto])
 
 AS_CASE(["$bmb_blas_backend"],
-  [auto|openblas|blis|aocl|netlib|nvpl|armpl|flexiblas|mkl], [],
-  [AC_MSG_ERROR([--with-blas-backend must be one of: auto, openblas, blis, aocl, netlib, nvpl, armpl, flexiblas, mkl (got '$bmb_blas_backend')])])
+  [auto|openblas|blis|aocl|netlib|nvpl|armpl|flexiblas|mkl|kokkos-kernels], [],
+  [AC_MSG_ERROR([--with-blas-backend must be one of: auto, openblas, blis, aocl, netlib, nvpl, armpl, flexiblas, mkl, kokkos-kernels (got '$bmb_blas_backend')])])
 
 dnl ILP64 (#172): the library's interface with 64-bit integers, for a
 dnl vector or a leading dimension past 2^31. OpenBLAS's (built with
@@ -186,6 +189,11 @@ AS_IF([test "x$bmb_ilp64" = xyes], [
 ], [bmb_int_bits=32])
 AC_DEFINE_UNQUOTED([BMB_BLAS_INT_BITS], [$bmb_int_bits],
   [The width of the integers the BLAS library takes: 64 under --enable-ilp64, 32 otherwise.])
+
+dnl Kokkos Kernels' install prefixes (#367), CMake's names: precious, so
+dnl that a reconfigure, by hand or by make, keeps them, and --help says so.
+AC_ARG_VAR([KokkosKernels_ROOT], [Kokkos Kernels' install prefix, for --with-blas-backend=kokkos-kernels])
+AC_ARG_VAR([Kokkos_ROOT], [Kokkos's install prefix, for --with-blas-backend=kokkos-kernels])
 
 dnl Generic hints, applied whatever the backend. Backend-specific ones are
 dnl applied inside each case below, so they take priority over these.
@@ -504,6 +512,80 @@ AS_CASE(["$bmb_blas_backend"],
     AC_CHECK_FUNCS([mkl_domain_set_num_threads mkl_get_version_string])
   ],
 
+  [kokkos-kernels], [
+    dnl Kokkos Kernels 5.x (#367): BLAS as C++ templates on Kokkos views,
+    dnl KokkosBlas, with no CBLAS of its own; src/c/kokkos is one over it,
+    dnl compiled in C++ with what Kokkos was built with. Found through
+    dnl CMake's variables (KokkosKernels_ROOT, Kokkos_ROOT), Spack's and
+    dnl modules' (KOKKOS_KERNELS_ROOT, KOKKOS_ROOT), or the default paths.
+    BMB_ENV_HINTS([KOKKOS])
+    BMB_ENV_HINTS([KOKKOSKERNELS])
+    BMB_ENV_HINTS([KOKKOS_KERNELS])
+    BMB_ENV_PREFIX_HINT([$Kokkos_ROOT])
+    BMB_ENV_PREFIX_HINT([$KokkosKernels_ROOT])
+    BMB_USER_PATHS
+    AC_LANG_PUSH([C++])
+    dnl Kokkos 5 needs C++20.
+    BMB_KOKKOS_CXXFLAGS=-std=c++20
+    bmb_save_CXXFLAGS="$CXXFLAGS"
+    CXXFLAGS="$CXXFLAGS $BMB_KOKKOS_CXXFLAGS"
+    AC_CHECK_HEADERS([KokkosKernels_config.h], [], [
+      AC_MSG_ERROR([Kokkos Kernels not found (KokkosKernels_config.h). Install Kokkos Kernels 5.x (spack install kokkos-kernels +openmp), load its module, or set KokkosKernels_ROOT and Kokkos_ROOT, or pass --with-blas-incpath/--with-blas-libpath.])
+    ])
+    AC_MSG_CHECKING([for Kokkos Kernels 5.x])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <KokkosKernels_config.h>
+#if KOKKOSKERNELS_VERSION_MAJOR < 5
+#error "Kokkos Kernels older than 5"
+#endif]], [])],
+      [AC_MSG_RESULT([yes])],
+      [AC_MSG_RESULT([no])
+       AC_MSG_ERROR([this Kokkos Kernels is older than 5.x, which this backend needs (Kokkos 5, C++20)])])
+    dnl Kokkos built with OpenMP needs it in every file that includes it,
+    dnl and its runtime at the link.
+    AC_MSG_CHECKING([whether Kokkos was built with OpenMP])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <Kokkos_Macros.hpp>
+#ifndef KOKKOS_ENABLE_OPENMP
+#error "no OpenMP"
+#endif]], [])],
+      [AC_MSG_RESULT([yes])
+       AC_OPENMP
+       BMB_KOKKOS_CXXFLAGS="$BMB_KOKKOS_CXXFLAGS $OPENMP_CXXFLAGS"
+       LDFLAGS="$LDFLAGS $OPENMP_CXXFLAGS"],
+      [AC_MSG_RESULT([no])
+       dnl Only OpenMP's instances take a thread count: without it, the
+       dnl calls run on one thread, and -t above 1 is refused.
+       AC_DEFINE([BMB_ONE_THREAD], [1],
+         [Define when the backend runs on one thread only: a Kokkos without OpenMP.])])
+    dnl The probes below need the flags; the build gets them through
+    dnl AM_CXXFLAGS, so that a user's CXXFLAGS still comes last.
+    CXXFLAGS="$bmb_save_CXXFLAGS $BMB_KOKKOS_CXXFLAGS"
+    dnl The C benchmarks link the C++ layer: its libraries, and the C++
+    dnl runtime, which a C link does not add on its own.
+    AS_IF([test "x$GXX" = xyes], [bmb_cxx_runtime=-lstdc++], [bmb_cxx_runtime=-lc++])
+    LIBS="-lkokkoskernels -lkokkoscontainers -lkokkoscore -ldl $bmb_cxx_runtime $LIBS"
+    AC_MSG_CHECKING([for KokkosBlas::dot, linked])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <Kokkos_Core.hpp>
+#include <KokkosBlas1_dot.hpp>]], [[
+      Kokkos::ScopeGuard guard;
+      Kokkos::View<double *> x("x", 4);
+      return KokkosBlas::dot(x, x) != 0.0;]])],
+      [AC_MSG_RESULT([yes])],
+      [AC_MSG_RESULT([no])
+       AC_MSG_ERROR([Kokkos Kernels does not link (-lkokkoskernels -lkokkoscontainers -lkokkoscore). Set KokkosKernels_ROOT and Kokkos_ROOT to their install prefixes, or pass --with-blas-libpath/LDFLAGS.])])
+    AC_LANG_POP([C++])
+    CXXFLAGS="$bmb_save_CXXFLAGS"
+    AC_SUBST([BMB_KOKKOS_CXXFLAGS])
+    dnl The routines its layer gives; the others of routines.txt are
+    dnl missing, their benchmarks exit 77 before any call
+    dnl (bmb_build_missing, test_helper.sh's bmb_missing).
+    bmb_given="sdot ddot"
+    bmb_missing=`awk -v given=" $bmb_given " '!/^#/ && NF && index(given, " " $1 " ") == 0 { printf " %s", $1 } END { print " " }' "$srcdir/src/c/routines.txt"`
+    AC_DEFINE_UNQUOTED([BMB_BACKEND_MISSING], ["$bmb_missing"],
+      [The routines of routines.txt a backend with only some of them lacks, each between spaces.])
+    AC_DEFINE([BMB_BACKEND_KOKKOS_KERNELS], [1],
+      [Define for the Kokkos Kernels backend, whose threads Kokkos sets.])
+  ],
+
   [dnl auto: search the default paths, plus OpenBLAS's module variables
    dnl (OpenBLAS is what 'auto' prefers; use --with-blas-backend to pick
    dnl another one and get its variables honoured instead).
@@ -570,13 +652,16 @@ AS_IF([test "x$OPENMP_CFLAGS" != "x"], [
 
 AC_CHECK_LIB([m], [sqrt])
 
-dnl Netlib and MKL have no cblas.h of their own: src/c/netlib supplies a
-dnl whole cblas_* layer, src/c/mkl a cblas.h over MKL's mkl_cblas.h. The
+dnl Netlib, MKL and Kokkos Kernels have no cblas.h of their own:
+dnl src/c/netlib supplies a whole cblas_* layer, src/c/kokkos one over
+dnl KokkosBlas, src/c/mkl a cblas.h over MKL's mkl_cblas.h. The
 dnl backend's directory must be on the include path ahead of anything
 dnl else, so the benchmarks' #include <cblas.h> resolves to it.
 AM_CONDITIONAL([BLAS_BACKEND_NETLIB], [test "x$bmb_blas_backend" = xnetlib])
+AM_CONDITIONAL([BLAS_BACKEND_KOKKOS_KERNELS], [test "x$bmb_blas_backend" = xkokkos-kernels])
 AS_CASE(["$bmb_blas_backend"],
   [netlib], [BMB_CBLAS_CPPFLAGS='-I$(top_srcdir)/src/c/netlib'],
+  [kokkos-kernels], [BMB_CBLAS_CPPFLAGS='-I$(top_srcdir)/src/c/kokkos'],
   [mkl], [BMB_CBLAS_CPPFLAGS='-I$(top_srcdir)/src/c/mkl'],
   [BMB_CBLAS_CPPFLAGS=])
 AC_SUBST([BMB_CBLAS_CPPFLAGS])
@@ -584,13 +669,14 @@ AC_SUBST([BMB_CBLAS_CPPFLAGS])
 dnl Batched GEMM (#159): MKL's signature, which BLIS, AOCL-BLAS, NVPL and
 dnl OpenBLAS (from 0.3.28, strided from 0.3.31) have too. The header has to
 dnl declare it as well as the library define it: the call takes arrays,
-dnl which an implicit declaration would get wrong. Netlib's has none.
+dnl which an implicit declaration would get wrong. Netlib's and the Kokkos
+dnl Kernels layer have none.
 dnl Each probe stores the address through a volatile pointer, which the
 dnl link has to resolve: a bare (void) &f is thrown away by the compiler,
 dnl and a call declared but not defined, as Ubuntu's OpenBLAS declares
 dnl cblas_sbgemm, would be found (#322).
 AS_CASE(["$bmb_blas_backend"],
-  [netlib], [bmb_batch_header=],
+  [netlib|kokkos-kernels], [bmb_batch_header=],
   [mkl], [bmb_batch_header=mkl_cblas.h],
   [bmb_batch_header=cblas.h])
 AS_IF([test -n "$bmb_batch_header"], [

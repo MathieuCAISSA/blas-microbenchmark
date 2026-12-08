@@ -16,6 +16,13 @@ T=threads-env-test.d
 B=level1/double/bmb_ddot
 config=${top_builddir:?top_builddir is not set}/config.h
 
+# A backend on one thread only (a Kokkos without OpenMP, #367) refuses the
+# counts these cases set: the other builds run them.
+if grep -q '^#define BMB_ONE_THREAD 1$' "$config"; then
+    echo "SKIP: this build's backend runs on one thread only"
+    exit 77
+fi
+
 fail() {
     echo "FAIL: $*"
     exit 1
@@ -43,6 +50,9 @@ elif defined HAVE_FLEXIBLAS_API; then
         flexiblas/netlib*) vars= ;;
         *) vars="OMP_NUM_THREADS" ;;
     esac
+elif defined BMB_BACKEND_KOKKOS_KERNELS; then
+    # Kokkos's own first, then OpenMP's (#367).
+    vars="KOKKOS_NUM_THREADS OMP_NUM_THREADS"
 elif defined HAVE_MKL_DOMAIN_SET_NUM_THREADS; then
     vars="MKL_NUM_THREADS OMP_NUM_THREADS"
 elif defined HAVE_BLI_THREAD_SET_NUM_THREADS; then
@@ -54,7 +64,7 @@ elif defined HAVE_OMP_SET_NUM_THREADS; then
 else
     vars=
 fi
-all="OPENBLAS_NUM_THREADS GOTO_NUM_THREADS BLIS_NUM_THREADS MKL_NUM_THREADS OMP_NUM_THREADS"
+all="OPENBLAS_NUM_THREADS GOTO_NUM_THREADS BLIS_NUM_THREADS MKL_NUM_THREADS KOKKOS_NUM_THREADS OMP_NUM_THREADS"
 unset MKL_DOMAIN_NUM_THREADS
 # Whatever the calling shell has set must not leak into the cases.
 for v in $all; do
