@@ -1497,9 +1497,10 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
         bmb_range_set_single(&opts.matrix_dim1, BMB_DEFAULT_LEVEL3_SIZE);
     }
     bmb_counts_only = counts != NULL && counts[0] != '\0' && counts[0] != '0';
-    if (bench->missing != NULL && !bmb_counts_only) {
+    if ((bench->missing != NULL || bmb_build_missing(bench->routine_name) != NULL) && !bmb_counts_only) {
         snprintf(advice, sizeof(advice), "%s: this build's %s has no %s; nothing measured.",
-                 bench->routine_name, bmb_build_backend(), bench->missing);
+                 bench->routine_name, bmb_build_backend(),
+                 bench->missing != NULL ? bench->missing : bmb_build_missing(bench->routine_name));
         bmb_log_warning(advice);
         bmb_options_free(&opts);
         return BMB_EXIT_SKIPPED;
@@ -1558,6 +1559,11 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
         bmb_log_warning(advice);
     }
     bmb_threads_check_usable(&opts, bmb_machine()->usable_cpus);
+    /* Under --star, an instance is one thread: its pool is one. */
+    if (!opts.star && bmb_threads_reserve(&opts) != 0) {
+        bmb_options_free(&opts);
+        return EXIT_FAILURE;
+    }
 
     bmb_result_set_init(&rs, bench->routine_name, bench->dim1_label, bench->dim2_label,
                         opts.statistics, bench->flops != NULL, bench->bytes != NULL);

@@ -14,6 +14,13 @@
 /* Backend with no runtime thread-count API and no thread-count environment
  * variable of its own (netlib reference BLAS): nothing to set, nothing to
  * reconcile. */
+#elif defined(BMB_BACKEND_KOKKOS_KERNELS)
+/* Kokkos Kernels (#367): each call runs on an instance of the count's
+ * threads, out of the pool Kokkos was started with. Kokkos's own variable
+ * first, then OpenMP's, which its OpenMP backend reads when the first is
+ * unset. */
+#include "../kokkos/bmb_kokkos.h"
+#define BMB_THREAD_ENV_VARS "KOKKOS_NUM_THREADS", "OMP_NUM_THREADS"
 #elif defined(HAVE_FLEXIBLAS_API)
 /* FlexiBLAS passes the thread count on to the library it loaded, and has
  * no variable of its own: which ones apply is known only at run time. */
@@ -81,6 +88,8 @@ void bmb_threads_set(unsigned int count)
 {
 #if defined(BMB_NO_THREAD_CONTROL)
     (void) count;
+#elif defined(BMB_BACKEND_KOKKOS_KERNELS)
+    bmb_kokkos_set_threads(count);
 #elif defined(HAVE_FLEXIBLAS_API)
     flexiblas_set_num_threads((int) count);
 #elif defined(HAVE_MKL_DOMAIN_SET_NUM_THREADS)
@@ -162,6 +171,24 @@ void bmb_threads_resolve(bmb_options_t *opts)
     }
 #else
     (void) opts;
+#endif
+}
+
+int bmb_threads_reserve(const bmb_options_t *opts)
+{
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
+    size_t most = 1;
+    size_t i;
+
+    for (i = 0; i < opts->thread_count.count; i++) {
+        if (opts->thread_count.values[i] > most) {
+            most = opts->thread_count.values[i];
+        }
+    }
+    return bmb_kokkos_reserve_threads((unsigned int) most);
+#else
+    (void) opts;
+    return 0;
 #endif
 }
 

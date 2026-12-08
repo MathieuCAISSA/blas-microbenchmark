@@ -22,4 +22,9 @@ void bmb_threads_check_usable(const bmb_options_t *opts, long usable_cpus);
  * backend exposes a runtime thread-count API. No-op otherwise. */
 void bmb_threads_set(unsigned int count);
 
+/* Before the first point, the most threads one takes: Kokkos sizes its
+ * thread pool once, when it starts (#367). 0, or -1 with a message when
+ * the backend cannot run that many. */
+int bmb_threads_reserve(const bmb_options_t *opts);
+
 #endif /* BMB_THREADS_H */

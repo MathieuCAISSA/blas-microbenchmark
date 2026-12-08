@@ -7,6 +7,10 @@
 
 #include "bmb_build.h"
 
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
+#include "../kokkos/bmb_kokkos.h"
+#endif
+
 #if defined(HAVE_FLEXIBLAS_API)
 /* FlexiBLAS loads the BLAS library at run time, so the backend and its
  * version are read from it, once, not fixed by configure: one build then
@@ -98,7 +102,12 @@ const char *bmb_build_backend(void)
 #endif
 }
 
-#if defined(HAVE_FLEXIBLAS_API)
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
+const char *bmb_build_blas_version(void)
+{
+    return bmb_kokkos_version();
+}
+#elif defined(HAVE_FLEXIBLAS_API)
 const char *bmb_build_blas_version(void)
 {
     static char version[128];
@@ -187,7 +196,13 @@ const char *bmb_build_batch_crash(const char *blas_version, int strided)
 #endif
 }
 
-#if defined(HAVE_OPENBLAS_GET_CORENAME)
+#if defined(BMB_BACKEND_KOKKOS_KERNELS)
+/* The execution space Kokkos runs the calls on (#367). */
+const char *bmb_build_kernels(void)
+{
+    return bmb_kokkos_space();
+}
+#elif defined(HAVE_OPENBLAS_GET_CORENAME)
 extern char *openblas_get_corename(void);
 
 const char *bmb_build_kernels(void)
@@ -250,6 +265,23 @@ const char *bmb_build_kernels(void)
     /* GCOVR_EXCL_STOP */
 }
 #endif
+
+const char *bmb_build_missing(const char *routine)
+{
+#if defined(BMB_BACKEND_MISSING)
+    static char what[96];
+    char word[24];
+
+    snprintf(word, sizeof(word), " %s ", routine);
+    if (strstr(BMB_BACKEND_MISSING, word) != NULL) {
+        snprintf(what, sizeof(what), "cblas_%s in its CBLAS layer over KokkosBlas", routine);
+        return what;
+    }
+#else
+    (void) routine;
+#endif
+    return NULL;
+}
 
 unsigned int bmb_build_int_bits(void)
 {
