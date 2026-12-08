@@ -242,7 +242,7 @@ old, until 2026-12-20 here.
 
 ## Static analysis
 
-**`make lint`** (#374) runs the linters the `cppcheck` job runs, the same
+**`make lint`** (#374) runs the linters the `lint` job runs, the same
 script (`.github/scripts/lint.sh`), so that a finding is seen before the
 push rather than after it: cppcheck, shellcheck, ruff on the Python (its
 rules in `ruff.toml`: pyflakes and pycodestyle's errors, the defects, not
@@ -261,7 +261,7 @@ the word shellcheck, which ShellCheck reads as a directive.
 Two analysers read the code rather than run it, so they see the paths no
 test takes:
 
-- The `cppcheck` job runs `make lint`, whose cppcheck is
+- The `lint` job (the `cppcheck` job before #374) runs `make lint`, whose cppcheck is
   `.github/scripts/cppcheck.sh`, which fails on any
   finding. A wrong finding is suppressed on the line above it with
   `/* cppcheck-suppress <id> */` and a comment saying why;

@@ -836,9 +836,9 @@ jobs:
   # shell scripts (#283); ruff over the Python; actionlint over the
   # workflows; hadolint over the Dockerfile; mandoc's lint over the man
   # pages. Any finding fails the job; a wrong one is suppressed where it
-  # is, with the reason. The job keeps cppcheck's name, which the branch
-  # protection requires. CodeQL runs in its own workflow, codeql.yml.
-  cppcheck:
+  # is, with the reason. It was the cppcheck job until #374. CodeQL runs
+  # in its own workflow, codeql.yml.
+  lint:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
