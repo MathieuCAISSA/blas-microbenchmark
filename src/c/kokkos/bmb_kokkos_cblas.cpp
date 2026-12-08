@@ -494,6 +494,14 @@ const char *bmb_kokkos_tpl(void)
         } else {
             std::snprintf(name, sizeof(name), "an unknown library");
         }
+        /* From outside, and bound for comment lines (# backend:, # path:):
+         * up to the first character that is not printable ASCII. */
+        for (char *c = name; *c != '\0'; c++) {
+            if (*c < ' ' || *c > '~') {
+                *c = '\0';
+                break;
+            }
+        }
     }
     return name;
 #else
