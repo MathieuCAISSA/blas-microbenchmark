@@ -196,9 +196,6 @@ void bmb_rot(int n, void *x, int incx, void *y, int incy, T c, T s, const char *
     bmb_fence();
 }
 
-/* A scalar from the caller, copied: Kokkos::complex<double> is aligned to
- * 16 bytes, and a CBLAS scalar, two doubles, to 8 only. Reading it through
- * a cast pointer crashed zscal. */
 /* Levels 2 and 3 (#369): a matrix is a view of the caller's storage, its
  * leading dimension the layout's stride. Row-major is LayoutRight,
  * column-major LayoutLeft: Kokkos Kernels instantiates either (its ETI is
@@ -325,6 +322,9 @@ void bmb_tr(CBLAS_ORDER order, CBLAS_SIDE side, CBLAS_UPLO uplo, CBLAS_TRANSPOSE
     bmb_fence();
 }
 
+/* A scalar from the caller, copied: Kokkos::complex<double> is aligned to
+ * 16 bytes, and a CBLAS scalar, two doubles, to 8 only. Reading it through
+ * a cast pointer crashed zscal. */
 template <typename T>
 T bmb_scalar(const void *p)
 {
@@ -577,7 +577,6 @@ void cblas_drot(const int N, double *X, const int incX, double *Y, const int inc
     bmb_rot<double>(N, X, incX, Y, incY, c, s, "cblas_drot");
 }
 
-
 /* Levels 2 and 3 (#369): gemv, ger (geru, gerc), syr and syr2 (her and her2
  * through "H"), gemm, trmm and trsm, every precision KokkosBlas has. */
 
@@ -638,57 +637,61 @@ void cblas_dtrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPL
 }
 
 void cblas_cgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, const void *X, const int incX,
-                 const void * beta, void *Y, const int incY)
+                 const void *alpha, const void *A, const int lda, const void *X, const int incX,
+                 const void *beta, void *Y, const int incY)
 {
-    bmb_gemv<Complex>(order, TransA, M, N, bmb_scalar<Complex>(alpha), A, lda, X, incX, bmb_scalar<Complex>(beta), Y, incY, "cblas_cgemv");
+    bmb_gemv<Complex>(order, TransA, M, N, bmb_scalar<Complex>(alpha), A, lda, X, incX,
+                      bmb_scalar<Complex>(beta), Y, incY, "cblas_cgemv");
 }
 
 void cblas_cgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
-                 const int M, const int N, const int K, const void * alpha, const void *A, const int lda,
-                 const void *B, const int ldb, const void * beta, void *C, const int ldc)
+                 const int M, const int N, const int K, const void *alpha, const void *A, const int lda,
+                 const void *B, const int ldb, const void *beta, void *C, const int ldc)
 {
-    bmb_gemm<Complex>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex>(alpha), A, lda, B, ldb, bmb_scalar<Complex>(beta), C, ldc);
+    bmb_gemm<Complex>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex>(alpha), A, lda, B, ldb,
+                      bmb_scalar<Complex>(beta), C, ldc);
 }
 
 void cblas_ctrmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
                  const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+                 const void *alpha, const void *A, const int lda, void *B, const int ldb)
 {
     bmb_tr<Complex, false>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex>(alpha), A, lda, B, ldb);
 }
 
 void cblas_ctrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
                  const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+                 const void *alpha, const void *A, const int lda, void *B, const int ldb)
 {
     bmb_tr<Complex, true>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex>(alpha), A, lda, B, ldb);
 }
 
 void cblas_zgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, const void *X, const int incX,
-                 const void * beta, void *Y, const int incY)
+                 const void *alpha, const void *A, const int lda, const void *X, const int incX,
+                 const void *beta, void *Y, const int incY)
 {
-    bmb_gemv<Complex16>(order, TransA, M, N, bmb_scalar<Complex16>(alpha), A, lda, X, incX, bmb_scalar<Complex16>(beta), Y, incY, "cblas_zgemv");
+    bmb_gemv<Complex16>(order, TransA, M, N, bmb_scalar<Complex16>(alpha), A, lda, X, incX,
+                        bmb_scalar<Complex16>(beta), Y, incY, "cblas_zgemv");
 }
 
 void cblas_zgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
-                 const int M, const int N, const int K, const void * alpha, const void *A, const int lda,
-                 const void *B, const int ldb, const void * beta, void *C, const int ldc)
+                 const int M, const int N, const int K, const void *alpha, const void *A, const int lda,
+                 const void *B, const int ldb, const void *beta, void *C, const int ldc)
 {
-    bmb_gemm<Complex16>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex16>(alpha), A, lda, B, ldb, bmb_scalar<Complex16>(beta), C, ldc);
+    bmb_gemm<Complex16>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex16>(alpha), A, lda, B, ldb,
+                        bmb_scalar<Complex16>(beta), C, ldc);
 }
 
 void cblas_ztrmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
                  const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+                 const void *alpha, const void *A, const int lda, void *B, const int ldb)
 {
     bmb_tr<Complex16, false>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex16>(alpha), A, lda, B, ldb);
 }
 
 void cblas_ztrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
                  const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
-                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+                 const void *alpha, const void *A, const int lda, void *B, const int ldb)
 {
     bmb_tr<Complex16, true>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex16>(alpha), A, lda, B, ldb);
 }
