@@ -828,11 +828,16 @@ jobs:
             build/**/*.sh.log
           if-no-files-found: ignore
 
-  # cppcheck over the C code: what -Wall -Wextra does not see, on paths no
-  # test takes -- its first run found pointer arithmetic on a failed malloc
-  # in every verify(). Any finding fails the job; a wrong one is suppressed
-  # where it is, with the reason (.github/scripts/cppcheck.sh). CodeQL runs in its
-  # own workflow, codeql.yml.
+  # The linters (#374), as make lint runs them before a push
+  # (.github/scripts/lint.sh), every one required here (BMB_LINT_STRICT):
+  # cppcheck over the C and the Kokkos layer's C++, what -Wall -Wextra
+  # does not see, on paths no test takes -- its first run found pointer
+  # arithmetic on a failed malloc in every verify(); shellcheck over the
+  # shell scripts (#283); ruff over the Python; actionlint over the
+  # workflows; hadolint over the Dockerfile; mandoc's lint over the man
+  # pages. Any finding fails the job; a wrong one is suppressed where it
+  # is, with the reason. The job keeps cppcheck's name, which the branch
+  # protection requires. CodeQL runs in its own workflow, codeql.yml.
   cppcheck:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
@@ -841,10 +846,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install build dependencies
+      - name: Install build dependencies and the linters
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config cppcheck shellcheck
+          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config \
+            cppcheck shellcheck mandoc groff
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet ruff==0.17.6 actionlint-py==1.7.12.25 hadolint-bin==2.15.1
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
 
       - name: autoreconf
         run: ./autogen.sh
@@ -856,17 +865,16 @@ jobs:
           cd build
           ../configure
 
-      - name: cppcheck
+      - name: make lint
+        env:
+          BMB_LINT_STRICT: 1
         run: |
           cppcheck --version
-          .github/scripts/cppcheck.sh build
-
-      # The shell scripts, at warning level and above (#283): a finding is
-      # fixed, or disabled where it is with the reason, as REVIEWS.md asks.
-      - name: shellcheck
-        run: |
           shellcheck --version | sed -n 2p
-          git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+          ruff --version
+          actionlint --version | head -1
+          hadolint --version
+          make -C build lint
 
   # FlexiBLAS loads the BLAS library at run time (FLEXIBLAS=...), so one
   # build measures several. Debian and Ubuntu do not package it; Fedora

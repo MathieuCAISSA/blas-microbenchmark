@@ -242,10 +242,27 @@ old, until 2026-12-20 here.
 
 ## Static analysis
 
+**`make lint`** (#374) runs the linters the `cppcheck` job runs, the same
+script (`.github/scripts/lint.sh`), so that a finding is seen before the
+push rather than after it: cppcheck, shellcheck, ruff on the Python (its
+rules in `ruff.toml`: pyflakes and pycodestyle's errors, the defects, not
+the style), actionlint on the workflows (their `run:` scripts through
+shellcheck), hadolint on the Dockerfile, and mandoc's lint of the man
+pages. A linter not installed is skipped, saying how to get it; the job
+sets `BMB_LINT_STRICT=1`, which makes a missing one fail, and pins the
+Python-installed ones (`ruff`, `actionlint-py`, `hadolint-bin`) to a
+version. Each was seen to catch a planted finding: an undefined name, an
+unknown runner, `RUN cd`, `ls | grep`. Without root, `pip install
+cppcheck shellcheck-py ruff actionlint-py hadolint-bin` gives all but
+mandoc in a virtual environment; mandoc comes from the distribution. Its
+first run found a defect in its own script: a comment line starting with
+the word shellcheck, which ShellCheck reads as a directive.
+
 Two analysers read the code rather than run it, so they see the paths no
 test takes:
 
-- The `cppcheck` job runs `.github/scripts/cppcheck.sh`, which fails on any
+- The `cppcheck` job runs `make lint`, whose cppcheck is
+  `.github/scripts/cppcheck.sh`, which fails on any
   finding. A wrong finding is suppressed on the line above it with
   `/* cppcheck-suppress <id> */` and a comment saying why;
   `variableScope` (narrowing each variable to its innermost block is a

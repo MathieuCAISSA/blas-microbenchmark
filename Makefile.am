@@ -36,7 +36,7 @@ AM_TESTS_ENVIRONMENT = PACKAGE_VERSION='$(PACKAGE_VERSION)'; export PACKAGE_VERS
 # .github. A linter not installed is skipped with how to get it;
 # BMB_LINT_STRICT=1 makes that fail, as in CI.
 lint:
-	@if test -d '$(top_srcdir)/.git' && test -f '$(top_srcdir)/.github/scripts/lint.sh'; then \
+	@if test -e '$(top_srcdir)/.git' && test -f '$(top_srcdir)/.github/scripts/lint.sh'; then \
 	  cd '$(top_srcdir)' && $(SHELL) .github/scripts/lint.sh '$(abs_top_builddir)'; \
 	else \
 	  echo 'make lint: run it from a git checkout of the sources'; exit 1; \

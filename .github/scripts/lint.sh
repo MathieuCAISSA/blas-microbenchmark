@@ -6,13 +6,13 @@
 #   .github/scripts/lint.sh build
 #
 # Each linter reads the files it applies to:
-#   cppcheck    the C, and the Kokkos Kernels layer's C++ (cppcheck.sh)
-#   shellcheck  every *.sh in git, at -S warning
-#   ruff        the Python: bmb_mcp, the Spack package, the ReFrame tests
-#               (ruff.toml says which rules)
-#   actionlint  the GitHub workflows, their run: scripts with shellcheck
-#   hadolint    the Dockerfile
-#   mandoc      the man pages' lint (test_man_render.sh, BMB_MAN_STRICT=1)
+#   - cppcheck: the C, and the Kokkos Kernels layer's C++ (cppcheck.sh);
+#   - ShellCheck: every *.sh in git, at -S warning;
+#   - ruff: the Python, bmb_mcp, the Spack package, the ReFrame tests
+#     (ruff.toml says which rules);
+#   - actionlint: the GitHub workflows, their run: scripts with ShellCheck;
+#   - hadolint: the Dockerfile;
+#   - mandoc: the man pages' lint (test_man_render.sh, BMB_MAN_STRICT=1).
 # A linter that is not installed is skipped, saying how to get it; under
 # BMB_LINT_STRICT=1, as in CI, that fails. Every linter runs, whatever an
 # earlier one found; any finding fails the whole.
@@ -20,7 +20,7 @@ set -e
 
 build=${1:?usage: $0 BUILD_DIR}
 test -f "$build/config.h" || { echo "lint: no $build/config.h: run configure first" >&2; exit 1; }
-test -d .git || { echo "lint: run from the top of a git checkout: the files linted are git's" >&2; exit 1; }
+test -e .git || { echo "lint: run from the top of a git checkout: the files linted are git's" >&2; exit 1; }
 
 status=0
 ran=0
@@ -49,7 +49,7 @@ lint() {
     fi
 }
 
-if have cppcheck "apt install cppcheck"; then
+if have cppcheck "apt install cppcheck, or pip install cppcheck"; then
     lint cppcheck .github/scripts/cppcheck.sh "$build"
 fi
 if have shellcheck "apt install shellcheck, or pip install shellcheck-py"; then

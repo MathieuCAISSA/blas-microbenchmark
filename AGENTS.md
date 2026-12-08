@@ -42,6 +42,7 @@ mkdir -p build && cd build   # out-of-tree build keeps the source tree clean
 ../configure
 make
 make check       # unit tests + one smoke test per benchmark
+make lint        # the linters CI runs (#374); says which it skipped
 ```
 
 NVPL and ArmPL (aarch64-only) aren't installable here on x86_64, nor
@@ -294,7 +295,7 @@ packaging/reframe/
                  # request templates, Dependabot's settings, and the
                  # community files GitHub reads there: CODE_OF_CONDUCT.md,
                  # SECURITY.md, and REVIEWS.md beside the PR template
-.github/scripts/ # what CI runs: cppcheck.sh, verify-sweep.sh,
+.github/scripts/ # what CI runs: lint.sh (make lint), cppcheck.sh, verify-sweep.sh,
                  # spack-check.sh, install-oneapi-mkl.sh, and the
                  # sanitizers job's leak suppressions (lsan-suppressions.txt)
 ```
