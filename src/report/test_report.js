@@ -70,6 +70,7 @@
     if (o.layout) { r.layout = o.layout; }
     if (o.run) { r.run = o.run; }
     if (o.kernels) { r.kernels = o.kernels; }
+    if (o.path) { r.path = o.path; }
     if (o.peakGflops) { r.peak_gflops_per_core = o.peakGflops; }
     if (o.peakGbs) { r.peak_gbs = o.peakGbs; }
     if (o.types) { r.types = o.types; }
@@ -776,6 +777,45 @@
       ]);
       eq(m.identities.length, 1, "the kernels do not split a series");
       eq(m.identities[0].kernels, ["Haswell", "Sandybridge"], "a series lists each kernel path its files ran, once");
+    });
+
+    /* ---- Kokkos Kernels' own kernels or a TPL (#370) ---- */
+
+    test("kokkos path", function () {
+      var none = "Kokkos Kernels 5.3.1, Kokkos 5.3.1, OpenMP, no TPL";
+      var tpl = "Kokkos Kernels 5.3.1, Kokkos 5.3.1, OpenMP, TPL BLAS (OpenBLAS 0.3.26)";
+      function kk(file, blas, path, n) {
+        return entry(file, { backend: "kokkos-kernels", blas: blas, path: path, routine: "dgemm",
+                             dim1Label: "Matrix dim1 (M=K)", dim2Label: "Matrix dim2 (N)",
+                             rows: [[1, n, n, 1e-5, 10]] });
+      }
+      var m = R.buildModel([
+        kk("native.json", none, "native", 64),
+        kk("tpl.json", tpl, "via OpenBLAS 0.3.26", 64),
+        kk("back.json", tpl, "native", 64),
+        kk("mixed.json", tpl, "native and via OpenBLAS 0.3.26", 64),
+        entry("openblas.json", { routine: "dgemm", dim1Label: "Matrix dim1 (M=K)", dim2Label: "Matrix dim2 (N)",
+                                 rows: [[1, 64, 64, 1e-5, 10]] })
+      ]);
+      eq(m.identities.length, 5, "each path is a series of its own, never merged with another");
+      eq(names(m.identities).slice().sort(), [
+        "kokkos-kernels · native and via OpenBLAS 0.3.26",
+        "kokkos-kernels · native · " + tpl,
+        "kokkos-kernels · native · " + none,
+        "kokkos-kernels · via OpenBLAS 0.3.26",
+        "openblas"
+      ], "named after the path, and the build where one path ran in two");
+      var history = [];
+      ["5.1.0", "5.2.0", "5.3.1"].forEach(function (v, i) {
+        var kokkos = "Kokkos Kernels " + v + ", Kokkos " + v + ", OpenMP, ";
+        history.push(kk("n" + i + ".json", kokkos + "no TPL", "native", 64));
+        history.push(kk("t" + i + ".json", kokkos + "TPL BLAS (OpenBLAS 0.3.26)", "via OpenBLAS 0.3.26", 64));
+      });
+      eq(R.historyGroups(R.buildModel(history).identities).map(function (g) {
+        return g[0].path + " " + g.length;
+      }).sort(), ["native 3", "via OpenBLAS 0.3.26 3"], "each path has a history of its own across versions");
+      eq(R.buildModel([kk("a.json", tpl, "via OpenBLAS 0.3.26", 64), kk("b.json", tpl, "via OpenBLAS 0.3.26", 128)])
+           .identities.length, 1, "one path's files make one series");
     });
 
     /* ---- --cache cold (#160) ---- */

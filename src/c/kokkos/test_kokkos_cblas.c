@@ -7,10 +7,13 @@
  * iamax counted from 0, the first of equal elements; dot conjugating x in
  * the complex case, as dotc does; asum summing |re| + |im|; and a complex
  * scalar at an address of 8 bytes, which a cast to Kokkos::complex<double>
- * (aligned to 16) crashed on. Levels 2 and 3 follow with #369. */
+ * (aligned to 16) crashed on. Levels 2 and 3 follow with #369. Then
+ * the path a call takes (#370), and the threads of the library behind a
+ * TPL. */
 
 #include <config.h>
 
+#include <dlfcn.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -43,6 +46,13 @@ int main(void)
     const char *version;
     unsigned int t;
     int i;
+    /* What the program links, through the TPL; NULL without OpenBLAS. */
+    void *self = dlopen(NULL, RTLD_NOW);
+    int (*openblas_threads)(void) = NULL;
+
+    if (self != NULL && bmb_kokkos_tpl() != NULL) {
+        *(void **) &openblas_threads = dlsym(self, "openblas_get_num_threads");
+    }
 
     /* Exact in either precision: small integers, and sums of them. */
     for (i = 0; i < N; i++) {
@@ -69,6 +79,12 @@ int main(void)
         bmb_kokkos_set_threads(t);
         snprintf(what, sizeof(what), "%u thread(s): an instance of that many", t);
         check(bmb_kokkos_concurrency() == (int) t, what);
+        /* An OpenBLAS behind the TPL runs the calls it takes on its own
+         * threads, as many as the instance's (#370). */
+        if (openblas_threads != NULL) {
+            snprintf(what, sizeof(what), "%u thread(s): the TPL's OpenBLAS told as many", t);
+            check(openblas_threads() == (int) t, what);
+        }
         snprintf(what, sizeof(what), "%u thread(s): ddot and sdot of %d elements, as a loop gives", t, N);
         check(same(cblas_ddot(N, x, 1, y, 1), want) && same(cblas_sdot(N, xs, 1, ys, 1), want), what);
         /* A view of n elements, no more: the last one changes the sum. */
@@ -106,11 +122,42 @@ int main(void)
         check(same(z[0], 2.0) && same(z[1], 2.0), "zscal: a complex alpha on 8 bytes, read whole");
     }
 
+    /* The path a call takes (#370), watched. Without a TPL, the kernel;
+     * with one, the TPL, but for zher with a row-major matrix, which
+     * BLAS's zher cannot take and the TPL hands back to the kernel: the
+     * innermost region, not the outer one, says what ran. */
+    {
+        const unsigned int tpl = bmb_kokkos_tpl() != NULL ? BMB_KOKKOS_TPL : BMB_KOKKOS_NATIVE;
+        double a[2 * 2 * 2] = {0};
+        const double z[2 * 2] = {1, 0, 1, 0};
+
+        bmb_kokkos_watch(1);
+        check(bmb_kokkos_watch(0) == 0, "watch: no call, no path");
+        bmb_kokkos_watch(1);
+        (void) cblas_ddot(N, x, 1, y, 1);
+        check(bmb_kokkos_watch(0) == tpl, "watch: ddot takes the TPL where there is one, the kernel otherwise");
+        (void) cblas_ddot(N, x, 1, y, 1);
+        check(bmb_kokkos_watch(0) == 0, "watch: a call after it stopped is not watched");
+        bmb_kokkos_watch(1);
+        cblas_zher(CblasColMajor, CblasUpper, 2, 1.0, z, 1, a, 2);
+        check(bmb_kokkos_watch(0) == tpl, "watch: zher, column-major, as ddot");
+        bmb_kokkos_watch(1);
+        cblas_zher(CblasRowMajor, CblasUpper, 2, 1.0, z, 1, a, 2);
+        check(bmb_kokkos_watch(0) == BMB_KOKKOS_NATIVE, "watch: zher, row-major, the kernel even with a TPL");
+        bmb_kokkos_watch(1);
+        (void) cblas_ddot(N, x, 1, y, 1);
+        cblas_zher(CblasRowMajor, CblasUpper, 2, 1.0, z, 1, a, 2);
+        check(bmb_kokkos_watch(0) == (tpl | BMB_KOKKOS_NATIVE), "watch: two calls, both their paths");
+        printf("     TPL: %s\n", bmb_kokkos_tpl() != NULL ? bmb_kokkos_tpl() : "none");
+    }
+
     version = bmb_kokkos_version();
     check(strncmp(version, "Kokkos Kernels 5.", 17) == 0 && strstr(version, ", Kokkos 5.") != NULL
               && strstr(version, bmb_kokkos_space()) != NULL
-              && (strstr(version, "no TPL") != NULL || strstr(version, "TPL ") != NULL),
-          "the version names Kokkos Kernels 5, Kokkos 5, the execution space and the TPLs");
+              && (bmb_kokkos_tpl() == NULL ? strstr(version, ", no TPL") != NULL
+                                            : strstr(version, ", TPL ") != NULL
+                                                  && strstr(version, bmb_kokkos_tpl()) != NULL),
+          "the version names Kokkos Kernels 5, Kokkos 5, the execution space, and the TPL and its library");
     printf("     %s\n", version);
 
     if (failures != 0) {
