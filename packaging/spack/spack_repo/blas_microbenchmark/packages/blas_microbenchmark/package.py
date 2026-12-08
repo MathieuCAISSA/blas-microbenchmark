@@ -66,7 +66,11 @@ class BlasMicrobenchmark(AutotoolsPackage):
     )
     depends_on("blas", when="~kokkos")
     depends_on("cxx", type="build", when="+kokkos")
+    # Shared, both: configure links -lkokkoscore beside libkokkoskernels,
+    # and a static Kokkos would then be in the program twice, its state
+    # with it.
     depends_on("kokkos-kernels@5: +shared", when="+kokkos")
+    depends_on("kokkos +shared", when="+kokkos")
     conflicts("+kokkos", when="@:1.11", msg="the Kokkos Kernels backend is new in 1.12.0")
     # The calls run on the host: OpenMP, or Serial on one thread. The GPU
     # backends are #84.
