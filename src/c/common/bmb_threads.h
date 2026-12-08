@@ -23,7 +23,7 @@ void bmb_threads_check_usable(const bmb_options_t *opts, long usable_cpus);
 void bmb_threads_set(unsigned int count);
 
 /* Before the first point, whether the backend can run the most threads
- * one takes: 0, or -1 with a message (a Kokkos with Serial only, #367). */
+ * one takes: 0, or -1 with a message (a Kokkos without OpenMP, #367). */
 int bmb_threads_can_run(const bmb_options_t *opts);
 
 #endif /* BMB_THREADS_H */

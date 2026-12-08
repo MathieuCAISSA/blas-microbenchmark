@@ -281,7 +281,7 @@ With FlexiBLAS, one build measures every library it can load
 Fedora packages it; Debian and Ubuntu do not.
 
 Kokkos Kernels (5.x) runs its BLAS, `KokkosBlas`, on the CPU through
-OpenMP or Serial, with the threads `-t` gives; point `configure` at it
+OpenMP, with the threads `-t` gives, or Serial, on one; point `configure` at it
 with `KokkosKernels_ROOT=… Kokkos_ROOT=…`. The routines it does not
 have yet skip (exit 77); `--version` says which execution space and
 versions were used.

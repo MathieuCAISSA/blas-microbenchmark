@@ -16,6 +16,13 @@ T=threads-env-test.d
 B=level1/double/bmb_ddot
 config=${top_builddir:?top_builddir is not set}/config.h
 
+# A backend on one thread only (a Kokkos without OpenMP, #367) refuses the
+# counts these cases set: the other builds run them.
+if grep -q '^#define BMB_ONE_THREAD 1$' "$config"; then
+    echo "SKIP: this build's backend runs on one thread only"
+    exit 77
+fi
+
 fail() {
     echo "FAIL: $*"
     exit 1

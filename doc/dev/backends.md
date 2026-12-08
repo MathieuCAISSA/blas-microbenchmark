@@ -267,9 +267,12 @@ reference BLAS, and the benchmark sources do not change:
   point's calls run on a `Kokkos::OpenMP` instance of exactly its count,
   which uses that many threads whatever Kokkos started with (seen with
   `omp_get_thread_num()`). Without `-t`, `KOKKOS_NUM_THREADS`, then
-  `OMP_NUM_THREADS`, as Kokkos reads them. A Kokkos with Serial only
-  refuses `-t` above 1, before the first point
-  (`bmb_threads_can_run()`). `Kokkos::finalize()` runs at exit.
+  `OMP_NUM_THREADS`, as Kokkos reads them. Only an OpenMP instance
+  takes a count: a Kokkos without OpenMP (Serial, or Threads and HPX,
+  whose instances take their whole pool) runs on one thread, and
+  refuses `-t` above 1 before the first point (`bmb_threads_can_run()`);
+  `configure` defines `BMB_ONE_THREAD` for it, which the tests read
+  (`bmb_one_thread`). `Kokkos::finalize()` runs at exit.
 - **Provenance.** The version string is `Kokkos Kernels 5.3.1, Kokkos
   5.3.1, OpenMP, no TPL`: both versions, the execution space, and the
   third-party library Kokkos Kernels hands its calls to, if any (#370).

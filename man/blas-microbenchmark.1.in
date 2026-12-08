@@ -951,7 +951,7 @@ Netlib reference BLAS is single-threaded, and
 .B \-t
 has no effect with it.
 Kokkos Kernels runs each point on as many threads as its count; a
-Kokkos built with Serial only refuses
+Kokkos built without OpenMP (Serial, say) runs on one thread and refuses
 .B \-t
 above 1.
 MKL may run a small problem on fewer threads than it is given

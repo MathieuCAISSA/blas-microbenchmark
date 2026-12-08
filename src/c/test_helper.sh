@@ -36,6 +36,12 @@ bmb_partial_backend() {
     grep -q '^#define BMB_BACKEND_MISSING ' "${top_builddir:?top_builddir is not set}/config.h"
 }
 
+# bmb_one_thread: true when this build's backend runs on one thread only,
+# and refuses -t above 1 (a Kokkos without OpenMP, #367).
+bmb_one_thread() {
+    grep -q '^#define BMB_ONE_THREAD 1$' "${top_builddir:?top_builddir is not set}/config.h"
+}
+
 # bmb_needs <routine>...: a test of the harness that runs these routines
 # skips, exit 77 and a message, where this build's backend lacks one of
 # them (#367): the other backends' builds run it.

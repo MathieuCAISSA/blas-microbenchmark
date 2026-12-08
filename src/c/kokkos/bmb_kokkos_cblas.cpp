@@ -101,14 +101,17 @@ T bmb_dot(int n, const T *x, int incx, const T *y, int incy, const char *name)
 
 extern "C" {
 
+/* Only an OpenMP instance takes a count of threads; on another host
+ * execution space (Serial, or Threads and HPX, whose instances take their
+ * whole pool), the calls run on one thread, and more are refused. */
 int bmb_kokkos_check_threads(unsigned int most)
 {
-#if defined(KOKKOS_ENABLE_OPENMP) || defined(KOKKOS_ENABLE_THREADS)
+#if defined(KOKKOS_ENABLE_OPENMP)
     (void) most;
     return 0;
 #else
     if (most > 1) {
-        std::fprintf(stderr, "Kokkos was built with Serial only, one thread: -t %u cannot be run.\n", most);
+        std::fprintf(stderr, "Kokkos runs on %s here, one thread: -t %u cannot be run.\n", Space::name(), most);
         return -1;
     }
     return 0;
@@ -124,6 +127,7 @@ void bmb_kokkos_set_threads(unsigned int count)
     /* An instance of count threads, whatever the pool Kokkos started with. */
     bmb_space = std::make_unique<Space>(static_cast<int>(count));
 #else
+    /* One thread: bmb_kokkos_check_threads() refused more. */
     bmb_space = std::make_unique<Space>();
 #endif
 }

@@ -112,6 +112,8 @@ for b in level1/*/bmb_* level2/*/bmb_* level3/*/bmb_*; do
         # variant, which changes the call and the check, not the threads,
         # with one, row-major and column-major padded.
         case $v in "$first") lays=$layouts threads=1,2 ;; *) lays=$others threads=1 ;; esac
+        # One thread where the backend runs no more (#367).
+        if bmb_one_thread; then threads=1; fi
         for variant in $lays; do
             layout=${variant%%:*}
             pad=${variant#*:}

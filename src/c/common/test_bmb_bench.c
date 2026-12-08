@@ -22,6 +22,9 @@
 
 #define _POSIX_C_SOURCE 200809L
 
+/* BMB_ONE_THREAD, tested below. */
+#include <config.h>
+
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -442,9 +445,15 @@ int main(void)
         status = timed_run(&tb, &n, &secs, w, wt, (char *) NULL);
         check(status == EXIT_SUCCESS && n > 1 && n <= 251 + 1 && secs >= 0.05,
               "--warmup-time 0.05: calls for 0.05 s, then the sample");
+#if !defined(BMB_ONE_THREAD)
+        /* Two thread counts: not where the backend runs one only (#367). */
         status = timed_run(&tb, &n, &secs, w, wt, t, t12, (char *) NULL);
         check(status == EXIT_SUCCESS && n <= 2 * 251 + 2 && secs >= 0.1,
               "--warmup-time 0.05 -t 1,2: once a thread count");
+#else
+        (void) t;
+        (void) t12;
+#endif
         status = timed_run(&tb, &n, &secs, w, wt, v, v2, (char *) NULL);
         check(status == EXIT_SUCCESS && n <= 251 + 2 && secs >= 0.05,
               "--warmup-time 0.05 -v 8,16: before the first point only");

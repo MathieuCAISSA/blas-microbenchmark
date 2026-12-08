@@ -5,6 +5,8 @@
  * the provenance every result records: the versions, the execution
  * space, the TPLs. The routines follow as #368 and #369 add them. */
 
+#include <config.h>
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,9 +47,14 @@ int main(void)
         ys[i] = (float) y[i];
     }
 
-    check(bmb_kokkos_check_threads(4) == (strcmp(bmb_kokkos_space(), "Serial") == 0 ? -1 : 0),
-          "four threads taken, or refused by a Kokkos with Serial only");
-    for (t = 1; t <= (strcmp(bmb_kokkos_space(), "Serial") == 0 ? 1u : 4u); t++) {
+#if defined(BMB_ONE_THREAD)
+    check(bmb_kokkos_check_threads(4) == -1 && bmb_kokkos_check_threads(1) == 0,
+          "a Kokkos without OpenMP: four threads refused, one taken");
+#else
+    check(bmb_kokkos_check_threads(4) == 0 && strcmp(bmb_kokkos_space(), "OpenMP") == 0,
+          "a Kokkos with OpenMP: four threads taken");
+#endif
+    for (t = 1; t <= (bmb_kokkos_check_threads(4) == 0 ? 4u : 1u); t++) {
         double want = 0.0;
         char what[96];
 

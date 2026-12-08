@@ -12,7 +12,7 @@ releases with the same major version can be compared and read by the same
 ### Added
 - Kokkos Kernels on the CPU as a backend (#367),
   `--with-blas-backend=kokkos-kernels`. Its BLAS, `KokkosBlas`, runs
-  through OpenMP or Serial, with the threads `-t` gives; Kokkos Kernels
+  through OpenMP, with the threads `-t` gives, or Serial, on one; Kokkos Kernels
   and Kokkos 5.x, found through `KokkosKernels_ROOT` and `Kokkos_ROOT`.
   The benchmarks call it through a CBLAS layer of their own, and the
   routines it does not give yet skip (exit 77); for now, sdot and ddot.

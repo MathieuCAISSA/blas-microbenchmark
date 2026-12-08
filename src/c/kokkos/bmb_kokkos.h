@@ -10,8 +10,8 @@ extern "C" {
 #endif
 
 /* Before the first point, whether this build can run most threads at
- * once: 0, or -1 with a message for a Kokkos with Serial only, which
- * has one. */
+ * once: 0, or -1 with a message for a Kokkos without OpenMP, whose calls
+ * run on one thread. */
 int bmb_kokkos_check_threads(unsigned int most);
 
 /* The threads the next calls take. Kokkos is started on the first call,

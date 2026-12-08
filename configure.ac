@@ -551,7 +551,11 @@ AS_CASE(["$bmb_blas_backend"],
        AC_OPENMP
        BMB_KOKKOS_CXXFLAGS="$BMB_KOKKOS_CXXFLAGS $OPENMP_CXXFLAGS"
        LDFLAGS="$LDFLAGS $OPENMP_CXXFLAGS"],
-      [AC_MSG_RESULT([no])])
+      [AC_MSG_RESULT([no])
+       dnl Only OpenMP's instances take a thread count: without it, the
+       dnl calls run on one thread, and -t above 1 is refused.
+       AC_DEFINE([BMB_ONE_THREAD], [1],
+         [Define when the backend runs on one thread only: a Kokkos without OpenMP.])])
     dnl The probes below need the flags; the build gets them through
     dnl AM_CXXFLAGS, so that a user's CXXFLAGS still comes last.
     CXXFLAGS="$bmb_save_CXXFLAGS $BMB_KOKKOS_CXXFLAGS"
