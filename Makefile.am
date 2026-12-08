@@ -23,7 +23,7 @@ EXTRA_DIST = README.md AGENTS.md LICENSE autogen.sh \
 	CITATION.cff .editorconfig ruff.toml \
 	doc/dev/benchmarks.md doc/dev/backends.md doc/dev/report.md \
 	doc/dev/documentation.md doc/dev/ci.md doc/dev/release.md doc/dev/packaging.md \
-	doc/dev/known-bugs.md $(TESTS)
+	doc/dev/known-bugs.md doc/dev/milestone.md $(TESTS)
 
 TESTS = tests/test_release_files.sh tests/test_editorconfig.sh \
 	tests/test_doc_links.sh tests/test_actions_pinned.sh tests/test_configure_paths.sh \

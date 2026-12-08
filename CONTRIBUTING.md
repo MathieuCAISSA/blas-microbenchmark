@@ -44,6 +44,11 @@ branch and a pull request, which closes each. `main` only accepts a pull request
 every required CI job passes (all but `coverage`). The details are in
 [AGENTS.md, Working on an issue](AGENTS.md#working-on-an-issue).
 
+Each milestone also carries the issues that keep the repository clean
+around its features (documentation, lists, tools, packaging, known bugs,
+hygiene), one per section of [doc/dev/milestone.md](doc/dev/milestone.md),
+opened when the milestone is created.
+
 ## Before opening a pull request
 
 Go through [REVIEWS.md](.github/REVIEWS.md): it is the grid every pull request is
