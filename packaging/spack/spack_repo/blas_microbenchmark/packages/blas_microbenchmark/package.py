@@ -149,7 +149,7 @@ class BlasMicrobenchmark(AutotoolsPackage):
         ]
         assert names, f"no library of {blas.name} under {blas.prefix}: {blas.libs}"
         for name in names:
-            lines = [l for l in out.splitlines() if re.search(rf"\blib{re.escape(name)}\.so", l)]
+            lines = [line for line in out.splitlines() if re.search(rf"\blib{re.escape(name)}\.so", line)]
             assert lines, f"bmb_dgemm does not load lib{name}: {out}"
             for line in lines:
                 path = line.split("=>")[-1].split("(")[0].strip()

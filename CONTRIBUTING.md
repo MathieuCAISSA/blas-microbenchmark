@@ -54,6 +54,14 @@ runs. The essentials:
   [.editorconfig](.editorconfig), which most editors follow, natively or
   with a plugin. `make distcheck` too if you touched `configure.ac`, a
   `Makefile.am`, or added or removed a file.
+- `make lint` finds nothing: the linters CI runs, run here, so that a
+  finding costs a minute, not a CI run. It says which linter it skipped
+  and how to get it. From the distribution, `cppcheck`, `shellcheck` and
+  `mandoc` (`apt install cppcheck shellcheck mandoc`); from pip, in a
+  virtual environment, the others (`pip install ruff actionlint-py
+  hadolint-bin`), and without root all but mandoc
+  (`pip install cppcheck shellcheck-py ruff actionlint-py hadolint-bin`). A finding is fixed, or suppressed where it is with the
+  reason ([doc/dev/ci.md](doc/dev/ci.md#static-analysis)).
 - A new test has been seen to fail: break the code it guards, watch it
   fail, restore it ([AGENTS.md, Tests](AGENTS.md#tests)).
 - A new option, output field or behaviour is in the man page, with the

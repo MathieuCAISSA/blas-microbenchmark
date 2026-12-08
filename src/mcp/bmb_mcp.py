@@ -319,7 +319,7 @@ class Server:
                 n += 1
             path = os.path.join(self.results, '%s-%d.json' % (routine, n))
         status, _, err = self.run([bench] + opts + ['-o', path])
-        warnings = [l for l in err.splitlines() if l.strip()]
+        warnings = [line for line in err.splitlines() if line.strip()]
         if status == 77:
             raise Refused('bmb_%s skipped this run: %s' % (routine, ' '.join(warnings)))
         if status != 0:
@@ -409,7 +409,7 @@ class Server:
             argv += ['--'] + opts
         os.makedirs(self.results, exist_ok=True)
         status, _, err = self.run(argv)
-        said = [l for l in err.splitlines() if l.strip()]
+        said = [line for line in err.splitlines() if line.strip()]
         if status == 2:
             raise Refused('bmb_suite refused: %s' % '\n'.join(said))
         files = []
@@ -432,7 +432,7 @@ class Server:
             '%g GFLOP/s' % b['best_gflops'] if b['best_gflops'] else '%g GB/s' % (b['best_gbytes_per_s'] or 0))
             for b in brief]
         if status:
-            text += ['  ' + l for l in said if 'failed' in l or 'skipped' in l]
+            text += ['  ' + line for line in said if 'failed' in line or 'skipped' in line]
         return out, '\n'.join(text)
 
     def make_report(self, args):
@@ -456,9 +456,15 @@ class Server:
     def tools(self):
         sweep = {'type': 'string', 'pattern': SWEEP,
                  'description': 'a size, a doubling min:max, a step min:max:step, or a list a,b,c'}
-        letters = lambda d, e: {'type': 'string', 'enum': e, 'description': d}
-        number = lambda d: {'type': 'number', 'exclusiveMinimum': 0, 'description': d}
-        integer = lambda d: {'type': 'integer', 'minimum': 0, 'description': d}
+        def letters(d, e):
+            return {'type': 'string', 'enum': e, 'description': d}
+
+        def number(d):
+            return {'type': 'number', 'exclusiveMinimum': 0, 'description': d}
+
+        def integer(d):
+            return {'type': 'integer', 'minimum': 0, 'description': d}
+
         name = {'type': 'string', 'pattern': NAME}
         run = {
             'routine': {'type': 'string', 'description': 'a routine, e.g. dgemm (list_routines gives them)'},
@@ -493,8 +499,9 @@ class Server:
             'verify': {'type': 'boolean', 'description': 'check each point against a reference first (default: true); false only to time a library known to be right'},
             'name': dict(name, description='the result file\'s name, without .json (default: <routine>-<n>)'),
         }
-        obj = lambda props, req: {'type': 'object', 'properties': props,
-                                  'required': req, 'additionalProperties': False}
+        def obj(props, req):
+            return {'type': 'object', 'properties': props, 'required': req, 'additionalProperties': False}
+
         lists = {'type': 'array', 'items': {'type': 'string'}}
         return [
             {'name': 'list_routines',
