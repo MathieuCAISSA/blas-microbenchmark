@@ -29,7 +29,19 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config
+          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config cmake ninja-build
+
+      # Kokkos Kernels' CBLAS layer is C++ that only its backend builds
+      # (#371): the kokkos-kernels CI job's native build, from its cache.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kokkos-cache
+        with:
+          path: ~/kokkos
+          key: kokkos-kernels-native-${{ runner.os }}-${{ hashFiles('.github/scripts/install-kokkos-kernels.sh') }}
+
+      - name: Build Kokkos and Kokkos Kernels
+        if: steps.kokkos-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" native
 
       - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
@@ -44,6 +56,12 @@ jobs:
           mkdir -p build
           cd build
           ../configure
+          make -j"$(nproc)"
+          make -j"$(nproc)" check TESTS=
+          cd ..
+          mkdir -p build-kokkos
+          cd build-kokkos
+          ../configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT="$HOME/kokkos" Kokkos_ROOT="$HOME/kokkos"
           make -j"$(nproc)"
           make -j"$(nproc)" check TESTS=
 

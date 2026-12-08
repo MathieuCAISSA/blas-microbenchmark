@@ -28,6 +28,16 @@ failed=0
 n=0
 # bmb_known_wrong: a library's known bug, which --verify must catch.
 . "$(dirname "$0")/../../src/c/test_helper.sh"
+# A Kokkos without OpenMP runs on one thread and refuses more (#367).
+# shellcheck disable=SC2034 # read by test_helper.sh's bmb_one_thread
+top_builddir=$B
+if bmb_one_thread; then
+    t124=1
+    t14=1
+else
+    t124=1,2,4
+    t14=1,4
+fi
 
 # check WHAT ARG...: the benchmark $f, run with --verify and ARG..., said
 # ok, skip (exit 77) or FAIL.
@@ -84,7 +94,7 @@ for f in "$B"/src/c/level1/*/bmb_* "$B"/src/c/level2/*/bmb_* "$B"/src/c/level3/*
         [ "$layout" = - ] || lo="--layout $layout"
         [ "$variant" = "$layout" ] || lo="$lo --ld-pad ${variant#*:}"
         # shellcheck disable=SC2086 # options and sizes, split on purpose
-        check "$lo $sizes, 1 to 4 threads" -t 1,2,4 $lo $sizes
+        check "$lo $sizes, 1 to 4 threads" -t "$t124" $lo $sizes
     done
 
     # One size for the arguments, the largest of the sizes above.
@@ -111,23 +121,23 @@ for f in "$B"/src/c/level1/*/bmb_* "$B"/src/c/level2/*/bmb_* "$B"/src/c/level3/*
     for a in $args; do
         for layout in row col; do
             # shellcheck disable=SC2086
-            check "$a --layout $layout $one, 1 and 4 threads" -t 1,4 "$a" --layout "$layout" $one
+            check "$a --layout $layout $one, 1 and 4 threads" -t "$t14" "$a" --layout "$layout" $one
         done
     done
     case $name in
         bmb_sbgemm)
             for layout in row col; do
                 check "-K 8,300 --layout $layout -m 512 -M 33, 1 and 4 threads" \
-                    -t 1,4 --layout "$layout" -m 512 -M 33 -K 8,300
+                    -t "$t14" --layout "$layout" -m 512 -M 33 -K 8,300
             done
             ;;
         bmb_?gemm)
             for layout in row col; do
                 check "-K 8,300 --layout $layout -m 512 -M 33, 1 and 4 threads" \
-                    -t 1,4 --layout "$layout" -m 512 -M 33 -K 8,300
+                    -t "$t14" --layout "$layout" -m 512 -M 33 -K 8,300
                 for mode in loop group strided; do
                     check "--batch-count 8 --batch-mode $mode --layout $layout -m 256 -M 33, 1 and 4 threads" \
-                        -t 1,4 --layout "$layout" -m 256 -M 33 --batch-count 8 --batch-mode "$mode"
+                        -t "$t14" --layout "$layout" -m 256 -M 33 --batch-count 8 --batch-mode "$mode"
                 done
             done
             ;;

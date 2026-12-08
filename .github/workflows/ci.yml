@@ -577,6 +577,99 @@ jobs:
             build/**/*.sh.log
           if-no-files-found: ignore
 
+  # Kokkos Kernels on the CPU (#367 to #371), built from Kokkos's release
+  # tarballs (install-kokkos-kernels.sh, which pins the versions and their
+  # SHA-256s): Ubuntu's are too old. Three legs, three things measured:
+  # its own kernels on OpenMP, the same handing its calls to Ubuntu's
+  # OpenBLAS (its TPL, #370), and Serial, one thread. Each build is cached
+  # on the script that makes it.
+  kokkos-kernels:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    # The coverage job's image too: its kokkos-kernels leg restores the
+    # native build this job caches.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [native, tpl-blas, serial]
+    env:
+      VARIANT: ${{ matrix.variant }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config cmake ninja-build libopenblas-dev
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kokkos-cache
+        with:
+          path: ~/kokkos
+          key: kokkos-kernels-${{ matrix.variant }}-${{ runner.os }}-${{ hashFiles('.github/scripts/install-kokkos-kernels.sh') }}
+
+      - name: Build Kokkos and Kokkos Kernels
+        if: steps.kokkos-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" "$VARIANT"
+
+      - name: autoreconf
+        run: autoreconf -fi
+
+      - name: configure
+        run: |
+          mkdir -p build
+          cd build
+          ../configure --with-blas-backend=kokkos-kernels --enable-werror \
+            KokkosKernels_ROOT="$HOME/kokkos" Kokkos_ROOT="$HOME/kokkos"
+
+      # What configure found: the backend, and one thread exactly where
+      # Kokkos has no OpenMP. A probe that missed OpenMP would run every
+      # leg on one thread, CI green.
+      - name: Kokkos Kernels found, its execution space as built
+        run: |
+          grep -q '^#define BMB_BACKEND_KOKKOS_KERNELS 1$' build/config.h
+          if [ "$VARIANT" = serial ]; then
+            grep -q '^#define BMB_ONE_THREAD 1$' build/config.h
+          elif grep -q '^#define BMB_ONE_THREAD 1$' build/config.h; then
+            echo "Kokkos built with OpenMP, and configure found one thread" >&2
+            exit 1
+          fi
+
+      - name: make
+        run: make -C build -j"$(nproc)"
+
+      # The version names the execution space and the TPL with its library
+      # (#370): each leg is the build it says it is.
+      - name: Provenance
+        run: |
+          build/src/c/level1/double/bmb_ddot --version | tee version.txt
+          case $VARIANT in
+            native) want=', OpenMP, no TPL)' ;;
+            tpl-blas) want=', OpenMP, TPL BLAS (OpenBLAS ' ;;
+            serial) want=', Serial, no TPL)' ;;
+          esac
+          grep -qF "$want" version.txt
+
+      - name: make check
+        run: make -C build check
+
+      # --verify at the sizes and thread counts a user measures: make check
+      # only uses tiny ones.
+      - name: Verified at real sizes
+        run: .github/scripts/verify-sweep.sh build
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs-kokkos-kernels-${{ matrix.variant }}
+          path: |
+            build/**/test-suite.log
+            build/**/*.log
+          if-no-files-found: ignore
+
   # Arm Performance Libraries, from Arm's own apt repository (the package
   # that adds it is fetched from developer.arm.com), on the arm64 runner:
   # see the comment above nvpl.
@@ -731,7 +824,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [openblas, netlib, blis, mkl]
+        backend: [openblas, netlib, blis, mkl, kokkos-kernels]
     permissions:
       contents: read
       id-token: write   # Codecov's upload, authenticated by OIDC
@@ -749,12 +842,26 @@ jobs:
             netlib) package=libblas-dev ;;
             blis) package=libblis-openmp-dev ;;
             mkl) package= ;;
+            kokkos-kernels) package="cmake ninja-build" ;;
           esac
           # shellcheck disable=SC2086 # no package for mkl, on purpose
           sudo apt-get install -y autoconf automake libtool $package pkg-config gcovr
           if [ "$BACKEND" = mkl ]; then
             .github/scripts/install-oneapi-mkl.sh
           fi
+
+      # Kokkos Kernels' own kernels, the kokkos-kernels job's native build
+      # and its cache: the CBLAS layer's C++ is counted with the rest.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.backend == 'kokkos-kernels'
+        id: kokkos-cache
+        with:
+          path: ~/kokkos
+          key: kokkos-kernels-native-${{ runner.os }}-${{ hashFiles('.github/scripts/install-kokkos-kernels.sh') }}
+
+      - name: Build Kokkos and Kokkos Kernels
+        if: matrix.backend == 'kokkos-kernels' && steps.kokkos-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" native
 
       - name: autoreconf
         run: ./autogen.sh
@@ -771,7 +878,8 @@ jobs:
           mkdir -p build
           cd build
           ../configure --with-blas-backend="$BACKEND" --enable-werror \
-            CFLAGS="-O0 -g --coverage -fprofile-exclude-files=frame/include/" LDFLAGS="--coverage"
+            CFLAGS="-O0 -g --coverage -fprofile-exclude-files=frame/include/" LDFLAGS="--coverage" \
+            CXXFLAGS="-O0 -g --coverage" KokkosKernels_ROOT="$HOME/kokkos" Kokkos_ROOT="$HOME/kokkos"
           if [ "$BACKEND" = mkl ]; then
             grep -q '^#define HAVE_CBLAS_SBGEMM 1$' config.h
           fi

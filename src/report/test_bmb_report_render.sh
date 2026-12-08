@@ -20,6 +20,14 @@ fail() {
 . "${srcdir:-.}/browser.sh"
 find_browser
 
+# The page's thread scaling needs two thread counts, which a backend run
+# on one thread refuses (a Kokkos without OpenMP, #367, BMB_ONE_THREAD).
+# The page is the same whatever the backend: every other build renders it.
+if grep -q '^#define BMB_ONE_THREAD 1$' ../../config.h; then
+    echo "SKIP: this build runs on one thread, and the page's thread scaling needs two"
+    exit 77
+fi
+
 rm -rf "$T"
 mkdir "$T"
 
