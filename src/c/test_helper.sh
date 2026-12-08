@@ -74,8 +74,27 @@ bmb_known_wrong() {
     kw_prog=$1
     kw_r=$2
     shift 2
-    case $kw_r in ?gemmt | ?gemm) ;; *) return 0 ;; esac
+    case $kw_r in ?gemmt | ?gemm | ?trmm) ;; *) return 0 ;; esac
     kw_backend=`"$kw_prog" --version 2>/dev/null | sed -n 's/^BLAS backend: //p'`
+    # Kokkos Kernels' trmm ignores --diag U and multiplies by the stored
+    # diagonal (kokkos/kokkos-kernels#3432, reported from here, #369): in
+    # every version so far, 5.3.1 the latest.
+    case $kw_backend in
+        "kokkos-kernels (Kokkos Kernels "*)
+            case $kw_r in ?trmm) ;; *) return 0 ;; esac
+            kw_diag=N
+            while [ $# -gt 0 ]; do
+                case $1 in
+                    --diag=*) kw_diag=${1#--diag=} ;;
+                    --diag) kw_diag=$2; shift ;;
+                esac
+                shift
+            done
+            case $kw_diag in [Uu]) echo "Wrong result: " ;; esac
+            return 0
+            ;;
+    esac
+    case $kw_r in ?trmm) return 0 ;; esac
     case $kw_backend in
         "openblas (OpenBLAS "*)
             kw_maybe=

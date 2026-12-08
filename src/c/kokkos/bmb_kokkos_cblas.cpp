@@ -29,6 +29,13 @@
 #include <KokkosBlas1_rot.hpp>
 #include <KokkosBlas1_scal.hpp>
 #include <KokkosBlas1_swap.hpp>
+#include <KokkosBlas2_gemv.hpp>
+#include <KokkosBlas2_ger.hpp>
+#include <KokkosBlas2_syr.hpp>
+#include <KokkosBlas2_syr2.hpp>
+#include <KokkosBlas3_gemm.hpp>
+#include <KokkosBlas3_trmm.hpp>
+#include <KokkosBlas3_trsm.hpp>
 #include <KokkosKernels_config.h>
 #if defined(KOKKOS_ENABLE_OPENMP)
 #include <omp.h>
@@ -192,6 +199,132 @@ void bmb_rot(int n, void *x, int incx, void *y, int incy, T c, T s, const char *
 /* A scalar from the caller, copied: Kokkos::complex<double> is aligned to
  * 16 bytes, and a CBLAS scalar, two doubles, to 8 only. Reading it through
  * a cast pointer crashed zscal. */
+/* Levels 2 and 3 (#369): a matrix is a view of the caller's storage, its
+ * leading dimension the layout's stride. Row-major is LayoutRight,
+ * column-major LayoutLeft: Kokkos Kernels instantiates either (its ETI is
+ * not exclusive), and its TPL path takes either, so a row-major run is
+ * what a Kokkos code with row-major data gets, on both paths. A row-major
+ * conjugate transpose (y = A^H x) would be, transposed to column-major, a
+ * conjugate without transpose, which neither BLAS nor KokkosBlas has. */
+template <typename T, typename L>
+using Matrix = Kokkos::View<T **, L, Kokkos::HostSpace, Unmanaged>;
+
+template <typename T, typename L>
+Matrix<T, L> bmb_matrix(const void *a, int rows, int cols, int ld)
+{
+    L layout(static_cast<std::size_t>(rows), static_cast<std::size_t>(cols));
+
+    layout.stride = static_cast<std::size_t>(ld);
+    return Matrix<T, L>(static_cast<T *>(const_cast<void *>(a)), layout);
+}
+
+/* Runs f with the layout the order gives: f.template operator()<L>(). */
+template <typename F>
+void bmb_order(CBLAS_ORDER order, F &&f)
+{
+    if (order == CblasRowMajor) {
+        f.template operator()<Kokkos::LayoutRight>();
+    } else {
+        f.template operator()<Kokkos::LayoutLeft>();
+    }
+}
+
+const char *bmb_trans(CBLAS_TRANSPOSE t)
+{
+    return t == CblasNoTrans ? "N" : t == CblasTrans ? "T" : "C";
+}
+
+const char *bmb_uplo(CBLAS_UPLO u)
+{
+    return u == CblasUpper ? "U" : "L";
+}
+
+/* y = alpha op(A) x + beta y, A m x n. */
+template <typename T>
+void bmb_gemv(CBLAS_ORDER order, CBLAS_TRANSPOSE ta, int m, int n, T alpha, const void *a, int lda,
+              const void *x, int incx, T beta, void *y, int incy, const char *name)
+{
+    const int lx = ta == CblasNoTrans ? n : m, ly = ta == CblasNoTrans ? m : n;
+
+    bmb_order(order, [&]<typename L>() {
+        KokkosBlas::gemv(*bmb_space, bmb_trans(ta), alpha, bmb_matrix<T, L>(a, m, n, lda),
+                         bmb_in<T>(lx, x, incx, name), beta, bmb_out<T>(ly, y, incy, name));
+    });
+    bmb_fence();
+}
+
+/* A += alpha x y^T, or x y^H with "H" (gerc). */
+template <typename T>
+void bmb_ger(CBLAS_ORDER order, const char *h, int m, int n, T alpha, const void *x, int incx, const void *y,
+             int incy, void *a, int lda, const char *name)
+{
+    bmb_order(order, [&]<typename L>() {
+        KokkosBlas::ger(*bmb_space, h, alpha, bmb_in<T>(m, x, incx, name), bmb_in<T>(n, y, incy, name),
+                        bmb_matrix<T, L>(a, m, n, lda));
+    });
+    bmb_fence();
+}
+
+/* A += alpha x x^T, or x x^H with "H" (her), the uplo triangle. */
+template <typename T>
+void bmb_syr(CBLAS_ORDER order, const char *h, CBLAS_UPLO uplo, int n, T alpha, const void *x, int incx, void *a,
+             int lda, const char *name)
+{
+    bmb_order(order, [&]<typename L>() {
+        KokkosBlas::syr(*bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
+                        bmb_matrix<T, L>(a, n, n, lda));
+    });
+    bmb_fence();
+}
+
+/* A += alpha x y^T + alpha y x^T, or its Hermitian form with "H" (her2). */
+template <typename T>
+void bmb_syr2(CBLAS_ORDER order, const char *h, CBLAS_UPLO uplo, int n, T alpha, const void *x, int incx,
+              const void *y, int incy, void *a, int lda, const char *name)
+{
+    bmb_order(order, [&]<typename L>() {
+        KokkosBlas::syr2(*bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
+                         bmb_in<T>(n, y, incy, name), bmb_matrix<T, L>(a, n, n, lda));
+    });
+    bmb_fence();
+}
+
+/* C = alpha op(A) op(B) + beta C, C m x n, op(A) m x k. */
+template <typename T>
+void bmb_gemm(CBLAS_ORDER order, CBLAS_TRANSPOSE ta, CBLAS_TRANSPOSE tb, int m, int n, int k, T alpha,
+              const void *a, int lda, const void *b, int ldb, T beta, void *c, int ldc)
+{
+    const bool na = ta == CblasNoTrans, nb = tb == CblasNoTrans;
+
+    bmb_order(order, [&]<typename L>() {
+        KokkosBlas::gemm(*bmb_space, bmb_trans(ta), bmb_trans(tb), alpha,
+                         bmb_matrix<T, L>(a, na ? m : k, na ? k : m, lda),
+                         bmb_matrix<T, L>(b, nb ? k : n, nb ? n : k, ldb), beta, bmb_matrix<T, L>(c, m, n, ldc));
+    });
+    bmb_fence();
+}
+
+/* B = alpha op(A) B or alpha B op(A) (trmm), or its solve (trsm), B m x n,
+ * A triangular m x m on the left, n x n on the right. */
+template <typename T, bool Solve>
+void bmb_tr(CBLAS_ORDER order, CBLAS_SIDE side, CBLAS_UPLO uplo, CBLAS_TRANSPOSE ta, CBLAS_DIAG diag, int m, int n,
+            T alpha, const void *a, int lda, void *b, int ldb)
+{
+    const int na = side == CblasLeft ? m : n;
+    const char *sd = side == CblasLeft ? "L" : "R", *dg = diag == CblasUnit ? "U" : "N";
+
+    bmb_order(order, [&]<typename L>() {
+        const Matrix<T, L> va = bmb_matrix<T, L>(a, na, na, lda), vb = bmb_matrix<T, L>(b, m, n, ldb);
+
+        if constexpr (Solve) {
+            KokkosBlas::trsm(*bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
+        } else {
+            KokkosBlas::trmm(*bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
+        }
+    });
+    bmb_fence();
+}
+
 template <typename T>
 T bmb_scalar(const void *p)
 {
@@ -442,6 +575,208 @@ void cblas_srot(const int N, float *X, const int incX, float *Y, const int incY,
 void cblas_drot(const int N, double *X, const int incX, double *Y, const int incY, const double c, const double s)
 {
     bmb_rot<double>(N, X, incX, Y, incY, c, s, "cblas_drot");
+}
+
+
+/* Levels 2 and 3 (#369): gemv, ger (geru, gerc), syr and syr2 (her and her2
+ * through "H"), gemm, trmm and trsm, every precision KokkosBlas has. */
+
+void cblas_sgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
+                 const float alpha, const float *A, const int lda, const float *X, const int incX,
+                 const float beta, float *Y, const int incY)
+{
+    bmb_gemv<float>(order, TransA, M, N, alpha, A, lda, X, incX, beta, Y, incY, "cblas_sgemv");
+}
+
+void cblas_sgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
+                 const int M, const int N, const int K, const float alpha, const float *A, const int lda,
+                 const float *B, const int ldb, const float beta, float *C, const int ldc)
+{
+    bmb_gemm<float>(Order, TransA, TransB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+}
+
+void cblas_strmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const float alpha, const float *A, const int lda, float *B, const int ldb)
+{
+    bmb_tr<float, false>(Order, Side, Uplo, TransA, Diag, M, N, alpha, A, lda, B, ldb);
+}
+
+void cblas_strsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const float alpha, const float *A, const int lda, float *B, const int ldb)
+{
+    bmb_tr<float, true>(Order, Side, Uplo, TransA, Diag, M, N, alpha, A, lda, B, ldb);
+}
+
+void cblas_dgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
+                 const double alpha, const double *A, const int lda, const double *X, const int incX,
+                 const double beta, double *Y, const int incY)
+{
+    bmb_gemv<double>(order, TransA, M, N, alpha, A, lda, X, incX, beta, Y, incY, "cblas_dgemv");
+}
+
+void cblas_dgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
+                 const int M, const int N, const int K, const double alpha, const double *A, const int lda,
+                 const double *B, const int ldb, const double beta, double *C, const int ldc)
+{
+    bmb_gemm<double>(Order, TransA, TransB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+}
+
+void cblas_dtrmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const double alpha, const double *A, const int lda, double *B, const int ldb)
+{
+    bmb_tr<double, false>(Order, Side, Uplo, TransA, Diag, M, N, alpha, A, lda, B, ldb);
+}
+
+void cblas_dtrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const double alpha, const double *A, const int lda, double *B, const int ldb)
+{
+    bmb_tr<double, true>(Order, Side, Uplo, TransA, Diag, M, N, alpha, A, lda, B, ldb);
+}
+
+void cblas_cgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, const void *X, const int incX,
+                 const void * beta, void *Y, const int incY)
+{
+    bmb_gemv<Complex>(order, TransA, M, N, bmb_scalar<Complex>(alpha), A, lda, X, incX, bmb_scalar<Complex>(beta), Y, incY, "cblas_cgemv");
+}
+
+void cblas_cgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
+                 const int M, const int N, const int K, const void * alpha, const void *A, const int lda,
+                 const void *B, const int ldb, const void * beta, void *C, const int ldc)
+{
+    bmb_gemm<Complex>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex>(alpha), A, lda, B, ldb, bmb_scalar<Complex>(beta), C, ldc);
+}
+
+void cblas_ctrmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+{
+    bmb_tr<Complex, false>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex>(alpha), A, lda, B, ldb);
+}
+
+void cblas_ctrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+{
+    bmb_tr<Complex, true>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex>(alpha), A, lda, B, ldb);
+}
+
+void cblas_zgemv(const CBLAS_ORDER order, const CBLAS_TRANSPOSE TransA, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, const void *X, const int incX,
+                 const void * beta, void *Y, const int incY)
+{
+    bmb_gemv<Complex16>(order, TransA, M, N, bmb_scalar<Complex16>(alpha), A, lda, X, incX, bmb_scalar<Complex16>(beta), Y, incY, "cblas_zgemv");
+}
+
+void cblas_zgemm(const CBLAS_ORDER Order, const CBLAS_TRANSPOSE TransA, const CBLAS_TRANSPOSE TransB,
+                 const int M, const int N, const int K, const void * alpha, const void *A, const int lda,
+                 const void *B, const int ldb, const void * beta, void *C, const int ldc)
+{
+    bmb_gemm<Complex16>(Order, TransA, TransB, M, N, K, bmb_scalar<Complex16>(alpha), A, lda, B, ldb, bmb_scalar<Complex16>(beta), C, ldc);
+}
+
+void cblas_ztrmm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+{
+    bmb_tr<Complex16, false>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex16>(alpha), A, lda, B, ldb);
+}
+
+void cblas_ztrsm(const CBLAS_ORDER Order, const CBLAS_SIDE Side, const CBLAS_UPLO Uplo,
+                 const CBLAS_TRANSPOSE TransA, const CBLAS_DIAG Diag, const int M, const int N,
+                 const void * alpha, const void *A, const int lda, void *B, const int ldb)
+{
+    bmb_tr<Complex16, true>(Order, Side, Uplo, TransA, Diag, M, N, bmb_scalar<Complex16>(alpha), A, lda, B, ldb);
+}
+
+void cblas_sger(const CBLAS_ORDER order, const int M, const int N, const float alpha, const float *X,
+                const int incX, const float *Y, const int incY, float *A, const int lda)
+{
+    bmb_ger<float>(order, "T", M, N, alpha, X, incX, Y, incY, A, lda, "cblas_sger");
+}
+
+void cblas_ssyr(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const float alpha, const float *X,
+                const int incX, float *A, const int lda)
+{
+    bmb_syr<float>(order, "T", Uplo, N, alpha, X, incX, A, lda, "cblas_ssyr");
+}
+
+void cblas_ssyr2(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const float alpha, const float *X,
+                 const int incX, const float *Y, const int incY, float *A, const int lda)
+{
+    bmb_syr2<float>(order, "T", Uplo, N, alpha, X, incX, Y, incY, A, lda, "cblas_ssyr2");
+}
+
+void cblas_dger(const CBLAS_ORDER order, const int M, const int N, const double alpha, const double *X,
+                const int incX, const double *Y, const int incY, double *A, const int lda)
+{
+    bmb_ger<double>(order, "T", M, N, alpha, X, incX, Y, incY, A, lda, "cblas_dger");
+}
+
+void cblas_dsyr(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const double alpha, const double *X,
+                const int incX, double *A, const int lda)
+{
+    bmb_syr<double>(order, "T", Uplo, N, alpha, X, incX, A, lda, "cblas_dsyr");
+}
+
+void cblas_dsyr2(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const double alpha, const double *X,
+                 const int incX, const double *Y, const int incY, double *A, const int lda)
+{
+    bmb_syr2<double>(order, "T", Uplo, N, alpha, X, incX, Y, incY, A, lda, "cblas_dsyr2");
+}
+
+void cblas_cgeru(const CBLAS_ORDER order, const int M, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_ger<Complex>(order, "T", M, N, bmb_scalar<Complex>(alpha), X, incX, Y, incY, A, lda, "cblas_cgeru");
+}
+
+void cblas_cgerc(const CBLAS_ORDER order, const int M, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_ger<Complex>(order, "H", M, N, bmb_scalar<Complex>(alpha), X, incX, Y, incY, A, lda, "cblas_cgerc");
+}
+
+/* her's alpha is real. */
+void cblas_cher(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const float alpha, const void *X,
+                const int incX, void *A, const int lda)
+{
+    bmb_syr<Complex>(order, "H", Uplo, N, Complex(alpha), X, incX, A, lda, "cblas_cher");
+}
+
+void cblas_cher2(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_syr2<Complex>(order, "H", Uplo, N, bmb_scalar<Complex>(alpha), X, incX, Y, incY, A, lda, "cblas_cher2");
+}
+
+void cblas_zgeru(const CBLAS_ORDER order, const int M, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_ger<Complex16>(order, "T", M, N, bmb_scalar<Complex16>(alpha), X, incX, Y, incY, A, lda, "cblas_zgeru");
+}
+
+void cblas_zgerc(const CBLAS_ORDER order, const int M, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_ger<Complex16>(order, "H", M, N, bmb_scalar<Complex16>(alpha), X, incX, Y, incY, A, lda, "cblas_zgerc");
+}
+
+/* her's alpha is real. */
+void cblas_zher(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const double alpha, const void *X,
+                const int incX, void *A, const int lda)
+{
+    bmb_syr<Complex16>(order, "H", Uplo, N, Complex16(alpha), X, incX, A, lda, "cblas_zher");
+}
+
+void cblas_zher2(const CBLAS_ORDER order, const CBLAS_UPLO Uplo, const int N, const void *alpha, const void *X,
+                 const int incX, const void *Y, const int incY, void *A, const int lda)
+{
+    bmb_syr2<Complex16>(order, "H", Uplo, N, bmb_scalar<Complex16>(alpha), X, incX, Y, incY, A, lda, "cblas_zher2");
 }
 
 } // extern "C"

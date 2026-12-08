@@ -509,7 +509,9 @@ pass is taken too. Its `cblas_?gemm_batch_strided`, from 0.3.31 to
 0.3.34, refuses column-major calls (#5979, fixed for 0.3.35), and its
 complex one does not scale the strides (#6214, reported from here,
 fixed for 0.3.35: its upper bound goes in once 0.3.35 is out and tested,
-#332). A development build, `0.3.34.dev`, counts
+#332). Kokkos Kernels' trmm ignores `--diag U` and multiplies by the
+stored diagonal, in every version so far (kokkos/kokkos-kernels#3432,
+reported from here, #369): no bound yet. A development build, `0.3.34.dev`, counts
 as the release it leads to. A bug nobody has reported upstream is
 reported first; it does not go in the list to make CI green.
 

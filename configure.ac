@@ -579,9 +579,14 @@ AS_CASE(["$bmb_blas_backend"],
     dnl missing, their benchmarks exit 77 before any call
     dnl (bmb_build_missing, test_helper.sh's bmb_missing).
     dnl Level 1 (#368): copy, dotu and icamax/izamax are not KokkosBlas's.
+    dnl Levels 2 and 3 (#369): gemv, ger, syr, syr2 (and her, her2), gemm,
+    dnl trmm and trsm are; gbmv, symv, spmv, trmv, trsv, the packed and
+    dnl band ones, gemmt, symm, syrk, syr2k and their Hermitian forms not.
     bmb_given="sasum dasum scasum dzasum saxpy daxpy caxpy zaxpy saxpby daxpby caxpby zaxpby
       sdot ddot cdotc zdotc snrm2 dnrm2 scnrm2 dznrm2 sscal dscal cscal zscal sswap dswap cswap zswap
-      isamax idamax srot drot"
+      isamax idamax srot drot
+      sgemv dgemv cgemv zgemv sger dger cgeru zgeru cgerc zgerc ssyr dsyr cher zher ssyr2 dsyr2 cher2 zher2
+      sgemm dgemm cgemm zgemm strmm dtrmm ctrmm ztrmm strsm dtrsm ctrsm ztrsm"
     bmb_given=`echo $bmb_given`
     bmb_missing=`awk -v given=" $bmb_given " '!/^#/ && NF && index(given, " " $1 " ") == 0 { printf " %s", $1 } END { print " " }' "$srcdir/src/c/routines.txt"`
     AC_DEFINE_UNQUOTED([BMB_BACKEND_MISSING], ["$bmb_missing"],
