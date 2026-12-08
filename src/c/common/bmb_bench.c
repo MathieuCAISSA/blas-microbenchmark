@@ -433,7 +433,9 @@ static int bmb_samples_enough(const bmb_options_t *opts, double *times, unsigned
  * one the batch is chosen by; no call is added for it, which would warm
  * what -x 0 leaves cold. A point with none of those (-C, -x 0, -w 0 and
  * -b) has no path. */
+#if defined(BMB_BUILD_HAS_PATH)
 static int bmb_watching;
+#endif
 
 static void bmb_watch_start(bmb_result_row_t *row)
 {
