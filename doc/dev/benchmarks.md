@@ -501,20 +501,14 @@ has fixed, in versions CI still meets, goes in `bmb_known_wrong`
 before the fix, the upstream issue in a comment, and the message
 `--verify` must give. The tests then require that message in place of a
 pass, so the bug is still seen to be caught, and fail once a version
-that should have it does not: the rule is then wrong. OpenBLAS's gemmt
-before 0.3.29 filled the other triangle row-major (#4905), and before
-0.3.30 conjugated B in place (#5143), the Fedora FlexiBLAS job's 0.3.29
-among them; FlexiBLAS does not say which OpenBLAS it loaded, so there a
-pass is taken too. Its `cblas_?gemm_batch_strided`, from 0.3.31 to
-0.3.34, refuses column-major calls (#5979, fixed for 0.3.35), and its
-complex one does not scale the strides (#6214, reported from here,
-fixed for 0.3.35: its upper bound goes in once 0.3.35 is out and tested,
-#332). A development build, `0.3.34.dev`, counts as the release it
-leads to. Kokkos Kernels' trmm ignores `--diag U` and multiplies by the
-stored diagonal, in every version so far (kokkos/kokkos-kernels#3432,
-reported from here, #369): no bound yet; its own kernel only, a build
-with a TPL handing every trmm to the library (#370). A bug nobody has reported upstream is
-reported first; it does not go in the list to make CI green.
+that should have it does not: the rule is then wrong. Where a library
+does not say its version (an OpenBLAS FlexiBLAS loads), a pass is taken
+too. A development build, `0.3.34.dev`, counts as the release it leads
+to. The bugs declared, their versions, their fixes and when each was
+last checked are in [known bugs](known-bugs.md) (#384), one row each,
+which `tests/test_known_bugs.sh` holds to the code. A bug nobody has
+reported upstream is reported first; it does not go in the list to make
+CI green.
 
 ## Known measurement limitations
 

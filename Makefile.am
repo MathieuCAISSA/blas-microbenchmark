@@ -23,11 +23,11 @@ EXTRA_DIST = README.md AGENTS.md LICENSE autogen.sh \
 	CITATION.cff .editorconfig ruff.toml \
 	doc/dev/benchmarks.md doc/dev/backends.md doc/dev/report.md \
 	doc/dev/documentation.md doc/dev/ci.md doc/dev/release.md doc/dev/packaging.md \
-	$(TESTS)
+	doc/dev/known-bugs.md $(TESTS)
 
 TESTS = tests/test_release_files.sh tests/test_editorconfig.sh \
 	tests/test_doc_links.sh tests/test_actions_pinned.sh tests/test_configure_paths.sh \
-	tests/test_coverage_exclusions.sh tests/test_routines.sh \
+	tests/test_coverage_exclusions.sh tests/test_routines.sh tests/test_known_bugs.sh \
 	tests/test_spack_repo_index.sh tests/test_plugin.sh
 AM_TESTS_ENVIRONMENT = PACKAGE_VERSION='$(PACKAGE_VERSION)'; export PACKAGE_VERSION;
 
