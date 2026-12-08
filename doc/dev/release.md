@@ -44,38 +44,24 @@ release (X.Y.Z, Z > 0) is cut from `main` the same way, when what
 do (1.6.1: the release files, a fix, tests, CI); a new option, output or
 routine waits for the next minor.
 
-0. **Check-up**, before anything is changed for the release. Copy this
-   list into the release's issue and tick it there; what it finds is
-   fixed first, each through an issue and a pull request of its own.
+0. **Check-up**, before anything is changed for the release. The
+   milestone's checklist issues, one per section of
+   [milestone](milestone.md), opened when the milestone was created
+   (#382), are closed, every item ticked; what they found was fixed
+   through issues and pull requests of their own. Then, in the release's
+   issue, what only the release can check:
 
    - [ ] `main` is green: CI, CodeQL and the site
      (`gh run list --branch main`); no open CodeQL alert
-     (`gh api 'repos/MathieuCAISSA/blas-microbenchmark/code-scanning/alerts?state=open&ref=refs/heads/main'`);
-     every job of `ci.yml` but `coverage` among the required checks.
+     (`gh api 'repos/MathieuCAISSA/blas-microbenchmark/code-scanning/alerts?state=open&ref=refs/heads/main'`).
    - [ ] No pull request left open, Dependabot's included; the
      milestone's issues closed, or moved to the next one.
-   - [ ] The `coverage` job's report read, for code no test reaches.
-   - [ ] The lists that follow the code agree with it. Backends:
-     `configure`'s `--with-blas-backend`, the README, the man page
-     (DESCRIPTION, THREADS, ENVIRONMENT), [backends](backends.md),
-     [CI](ci.md), the site's `backends.html` and `install.html` (with
-     the Spack providers, the image tags and the cosign identity).
-     Routines: `src/c/routines.txt`, whose lists `test_routines.sh`
-     checks, and what the man page and [benchmarks](benchmarks.md) say
-     of them in prose. CI jobs: [CI](ci.md), each with its comment. Tests: AGENTS.md's table. The layout:
-     AGENTS.md's.
    - [ ] `CHANGELOG.md`'s `[Unreleased]` says everything a user would
      notice.
-   - [ ] Packaging ([packaging](packaging.md)), each green in CI: Spack
-     (`BACKENDS`, `requires` and `conflicts` for what is new, its CI
-     legs), Docker (its backends, and why not the others; the base
-     image; the backends `release.yml` publishes), ReFrame (`ROUTINES`,
-     its variables and its README).
-   - [ ] A cross-read of the README, AGENTS.md, `doc/dev`, the man pages,
-     the site's guides (`man/site/`), the packaging READMEs,
-     CONTRIBUTING.md and SECURITY.md against the code, by someone (or an agent)
-     who did not write the changes. 1.5.0's found a dozen places that a
-     new backend had missed (#94).
+   - [ ] A cross-read of what the milestone changed, by someone (or an
+     agent) who did not write the changes. 1.5.0's found a dozen places
+     that a new backend had missed (#94); the milestone's documentation
+     issue does most of it, this is the last look.
 
 1. **Version**: set `AC_INIT` in `configure.ac` to `X.Y.Z`, dropping the
    `-dev`. In `CHANGELOG.md`, turn `[Unreleased]` into
