@@ -1,0 +1,11 @@
+# ruff, the Python linter make lint and CI run (#374), on bmb_mcp, the
+# Spack package and the ReFrame tests. The rules that find defects, not
+# style: pyflakes (F: a name undefined or unused, an import never used)
+# and pycodestyle's errors (E4 imports, E7 statements, E9 syntax).
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# Spack's packages take its DSL (version, depends_on, which, ...) through
+# `from spack.package import *`, as Spack's own do.
+"packaging/spack/**/package.py" = ["F403", "F405"]

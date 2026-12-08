@@ -828,12 +828,17 @@ jobs:
             build/**/*.sh.log
           if-no-files-found: ignore
 
-  # cppcheck over the C code: what -Wall -Wextra does not see, on paths no
-  # test takes -- its first run found pointer arithmetic on a failed malloc
-  # in every verify(). Any finding fails the job; a wrong one is suppressed
-  # where it is, with the reason (.github/scripts/cppcheck.sh). CodeQL runs in its
-  # own workflow, codeql.yml.
-  cppcheck:
+  # The linters (#374), as make lint runs them before a push
+  # (.github/scripts/lint.sh), every one required here (BMB_LINT_STRICT):
+  # cppcheck over the C and the Kokkos layer's C++, what -Wall -Wextra
+  # does not see, on paths no test takes -- its first run found pointer
+  # arithmetic on a failed malloc in every verify(); shellcheck over the
+  # shell scripts (#283); ruff over the Python; actionlint over the
+  # workflows; hadolint over the Dockerfile; mandoc's lint over the man
+  # pages. Any finding fails the job; a wrong one is suppressed where it
+  # is, with the reason. It was the cppcheck job until #374. CodeQL runs
+  # in its own workflow, codeql.yml.
+  lint:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
@@ -841,10 +846,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install build dependencies
+      - name: Install build dependencies and the linters
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config cppcheck shellcheck
+          sudo apt-get install -y autoconf automake libtool libopenblas-dev pkg-config \
+            cppcheck shellcheck mandoc groff
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet ruff==0.17.6 actionlint-py==1.7.12.25 hadolint-bin==2.15.1
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
 
       - name: autoreconf
         run: ./autogen.sh
@@ -856,17 +865,16 @@ jobs:
           cd build
           ../configure
 
-      - name: cppcheck
+      - name: make lint
+        env:
+          BMB_LINT_STRICT: 1
         run: |
           cppcheck --version
-          .github/scripts/cppcheck.sh build
-
-      # The shell scripts, at warning level and above (#283): a finding is
-      # fixed, or disabled where it is with the reason, as REVIEWS.md asks.
-      - name: shellcheck
-        run: |
           shellcheck --version | sed -n 2p
-          git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+          ruff --version
+          actionlint --version | head -1
+          hadolint --version
+          make -C build lint
 
   # FlexiBLAS loads the BLAS library at run time (FLEXIBLAS=...), so one
   # build measures several. Debian and Ubuntu do not package it; Fedora
@@ -1371,7 +1379,7 @@ jobs:
         run: |
           reframe -c packaging/reframe/blas_microbenchmark.py -n bmb_run -l > list.txt
           sed -n 's/^- bmb_run %routine=\([a-z0-9]*\) .*/\1/p' list.txt | sort > reframe.txt
-          ls inst/libexec/blas-microbenchmark/level*/ | sed -n 's/^bmb_//p' | sort > installed.txt
+          for f in inst/libexec/blas-microbenchmark/level*/bmb_*; do echo "${f##*/bmb_}"; done | sort > installed.txt
           diff reframe.txt installed.txt
           test "$(wc -l < reframe.txt)" -eq "$(grep -c '^[a-z]' src/c/routines.txt)"
 
@@ -1526,7 +1534,7 @@ jobs:
             # /opt/intel/oneapi/mkl/<major.minor> is the layout Spack expects
             # of a oneAPI prefix since 2024. threads=openmp requires a
             # compiler, so the external names the runner's default gcc.
-            v=$(ls /opt/intel/oneapi/mkl | grep '^[0-9]' | sort -V | tail -1)
+            v=$(for d in /opt/intel/oneapi/mkl/[0-9]*; do echo "${d##*/}"; done | sort -V | tail -1)
             # In the cache's key: installs built against another MKL
             # external would still be tested, and find it gone (#139).
             echo "MKL_VERSION=-$v" >> "$GITHUB_ENV"

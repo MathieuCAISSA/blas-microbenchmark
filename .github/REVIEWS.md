@@ -51,6 +51,10 @@ it comes from in brackets.
   what an analyser reads is seen to still find a bug planted where it
   applies: suppressing `bmb_prec.h`'s `#error` silenced cppcheck, and
   left the GEMM family unread (#200).
+- [ ] `make lint` finds nothing, run before the push with every linter
+  installed (`BMB_LINT_STRICT=1`): CI's lint job is the same script, and
+  a finding it alone sees costs a run (#373 failed twice on shellcheck and
+  mandoc, #374).
 - [ ] Every error is checked and reported: a failed allocation, write or
   `fclose` makes the run fail, never pass short (a new allocation is
   failed by `test_bmb_alloc_failures.sh` on its own)
