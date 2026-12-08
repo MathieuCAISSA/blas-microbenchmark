@@ -26,6 +26,7 @@ changing it:
 | `.github/` | [doc/dev/ci.md](doc/dev/ci.md) |
 | `packaging/`, `spack-repo-index.yaml`, `.claude-plugin/` | [doc/dev/packaging.md](doc/dev/packaging.md) |
 | the version, a release | [doc/dev/release.md](doc/dev/release.md) |
+| a library's bug (`bmb_known_wrong`, `bmb_batch_crash`, a warning in `bmb_build.c`) | [doc/dev/known-bugs.md](doc/dev/known-bugs.md): its row goes in with it, cited by its full reference |
 
 ## Build & test
 
@@ -197,6 +198,7 @@ the test.
 | | `test_spack_repo_index.sh` | each path of `spack-repo-index.yaml`, where Spack looks when the repository is added by its git URL, holds a Spack repository: a `repo.yaml` whose namespace is the directory's name, and `packages/`; SKIPs without the index (the tarball) |
 | | `test_plugin.sh` | the Claude Code plugin (`.claude-plugin/`): the marketplace and plugin manifests are JSON with the fields Claude Code reads, the marketplace's one plugin is the repository under the plugin's name, its MCP server is `bmb_mcp`, its skills are there; SKIPs without `.claude-plugin/` (the tarball) or `python3` |
 | | `test_routines.sh` | every list of the routines (the levels' and the man pages' `Makefile.am`, the man page's NAME and tables, the README's, the report's `LEVEL` and `FAMILY`, ReFrame's `ROUTINES` and `DIRECTORY`, `bmb_suite`'s, `bmb_mcp`'s) is what `src/c/routines.sh` writes from `src/c/routines.txt`; on a copy, a routine added to the table alone makes the 10 lists it belongs in stale, and a malformed line (a sixth column other than `ext` among them), a duplicate or a missing marker is refused |
+| | `test_known_bugs.sh` | every upstream bug `src/c/test_helper.sh` and `bmb_build.c` cite (`OpenMathLib/OpenBLAS#6214`) has its row in `doc/dev/known-bugs.md`, and every row declared is cited there; on a copy, a bug without a row, a row cited nowhere and a row listed twice are each caught, a row "no longer" declared is not required |
 | | `test_doc_links.sh` | every relative link in the Markdown files leads to a file in git and, for an `#anchor`, to a heading there, as GitHub spells it; SKIPs outside a git checkout |
 | `man` | `test_man_render.sh` | the pages render: placeholders substituted, dated, no groff warning, clean under `mandoc -Tlint`, no command, option or path with a typographic hyphen |
 | | `test_man_options.sh` | the pages list exactly the options of `--help`, with the same numeric defaults |

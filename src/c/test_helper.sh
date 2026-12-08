@@ -62,14 +62,14 @@ bmb_needs() {
 # filled the other triangle in row-major (OpenMathLib/OpenBLAS#4905);
 # before 0.3.30, it conjugated the operand op() takes the conjugate
 # transpose of in place, B column-major, A row-major, where A and B
-# change places (#5143). Its cblas_?gemm_batch_strided, from 0.3.31 to
-# 0.3.34, refused every column-major call and left C as it was (#5979);
+# change places (OpenMathLib/OpenBLAS#5143). Its cblas_?gemm_batch_strided, from 0.3.31 to
+# 0.3.34, refused every column-major call and left C as it was (OpenMathLib/OpenBLAS#5979);
 # from 0.3.31, its complex one does not scale the strides to (re, im)
-# pairs, wrong from two matrices on (#6214, reported, fixed for 0.3.35:
+# pairs, wrong from two matrices on (OpenMathLib/OpenBLAS#6214, reported, fixed for 0.3.35:
 # a development build past the fix fails the test, as it should, and the
 # bound goes here once 0.3.35 is out and tested, #332). The others are
 # fixed upstream, and a test that still meets them on a fixed version
-# fails.
+# fails. Each has its row in doc/dev/known-bugs.md (#384).
 bmb_known_wrong() {
     kw_prog=$1
     kw_r=$2
@@ -151,7 +151,8 @@ bmb_known_wrong() {
 # refuses (exit 77), the upstream issue its message names; nothing
 # otherwise. OpenBLAS 0.3.28 to 0.3.34 built with DYNAMIC_ARCH, where it
 # has its small-matrix path: the group call from 0.3.28
-# (OpenMathLib/OpenBLAS#5980), the strided one from 0.3.31 (#6086).
+# (OpenMathLib/OpenBLAS#5980), the strided one from 0.3.31
+# (OpenMathLib/OpenBLAS#6086).
 bmb_batch_crash() {
     case $2 in group | strided) ;; *) return 0 ;; esac
     case `uname -m` in x86_64 | aarch64 | arm64 | ppc64* | loongarch64) ;; *) return 0 ;; esac
