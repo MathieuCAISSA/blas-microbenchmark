@@ -29,6 +29,9 @@ mkdir "$T"
 # bmb_known_wrong: a library's known bug, which --verify must catch.
 . "${srcdir:-.}/test_helper.sh"
 
+# A backend without GEMM (#367) has no batch of it.
+bmb_needs sgemm dgemm cgemm zgemm
+
 modes=loop
 missing=
 if has HAVE_CBLAS_GEMM_BATCH; then modes="$modes group"; else missing="$missing group"; fi

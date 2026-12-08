@@ -28,8 +28,9 @@ L=$(cd "$(dirname "$L")" && pwd)/$(basename "$L")
 rm -rf "$T"
 mkdir "$T"
 
-# One that the library sees allocating, or this test checks nothing.
-probe=level3/double/bmb_dgemm
+# One that the library sees allocating, or this test checks nothing: ddot,
+# which every backend gives (#367).
+probe=level1/double/bmb_ddot
 if ldd "$probe" 2>/dev/null | grep -q 'libasan\.'; then
     echo "SKIP: built with AddressSanitizer, whose allocator cannot be preloaded over"
     exit 77
@@ -40,7 +41,7 @@ fi
 counted() {
     sed -n 's/^bmb_failalloc: \([0-9][0-9]*\) allocations$/\1/p' "$1" | sort -n | tail -n 1
 }
-LD_PRELOAD=$L BMB_ALLOC_COUNT=1 "$probe" -x 0 -i 1 -m 8 >/dev/null 2>"$T/err" || true
+LD_PRELOAD=$L BMB_ALLOC_COUNT=1 "$probe" -x 0 -i 1 -v 8 >/dev/null 2>"$T/err" || true
 if [ -z "$(counted "$T/err")" ]; then
     echo "SKIP: $L could not be preloaded (glibc only)"
     exit 77
@@ -98,13 +99,16 @@ printf '64K\n' >"$C/size"
 BMB_MACHINE_ROOT=$PWD/$T/machine
 export BMB_MACHINE_ROOT
 cold=$runs
-each_allocation level3/double/bmb_dgemm -x 0 -i 1 -k cold -m 64
+# dgemm, here and in a group call, where the backend gives it (#367).
+if ! bmb_missing dgemm; then
+    each_allocation level3/double/bmb_dgemm -x 0 -i 1 -k cold -m 64
+    test "$count" -ge 13 || fail "dgemm -k cold: $count allocations, not the list and 3 copies of 4"
+fi
 unset BMB_MACHINE_ROOT
-test "$count" -ge 13 || fail "dgemm -k cold: $count allocations, not the list and 3 copies of 4"
 cold=$((runs - cold))
 
 batch=$runs
-if grep -q '^#define HAVE_CBLAS_GEMM_BATCH 1$' "${top_builddir:?top_builddir is not set}/config.h"; then
+if ! bmb_missing dgemm && grep -q '^#define HAVE_CBLAS_GEMM_BATCH 1$' "${top_builddir:?top_builddir is not set}/config.h"; then
     # 101: past the 100^3 an OpenBLAS with DYNAMIC_ARCH crashes on (#330).
     each_allocation level3/double/bmb_dgemm -x 0 -i 1 -m 101 --batch-count 3 --batch-mode group
 fi
@@ -125,7 +129,9 @@ input=$runs
 printf '%%%%MatrixMarket matrix array real general\n3 1\n1\n2\n3\n' >"$T/x.mtx"
 printf '%%%%MatrixMarket matrix array real general\n3 3\n4\n1\n0\n1\n4\n1\n0\n1\n4\n' >"$T/a.mtx"
 each_allocation level1/double/bmb_ddot -x 0 -i 1 --input "X=$T/x.mtx,$T/x.mtx" --input "Y=$T/x.mtx,$T/x.mtx"
-each_allocation level2/double/bmb_dgbmv -x 0 -i 1 --input "A=$T/a.mtx" --input "X=$T/x.mtx"
+if ! bmb_missing dgbmv; then
+    each_allocation level2/double/bmb_dgbmv -x 0 -i 1 --input "A=$T/a.mtx" --input "X=$T/x.mtx"
+fi
 input=$((runs - input))
 
 test "$n" -eq "$(grep -c '^[a-z]' "${srcdir:-.}/routines.txt")" || fail "$n benchmarks found, not the routines of routines.txt"

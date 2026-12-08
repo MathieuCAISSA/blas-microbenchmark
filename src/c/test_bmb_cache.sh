@@ -53,22 +53,27 @@ grep -v '^#' "$T/ddot.txt" | awk 'NR == 2 { exit !($NF == 17) }' || fail "ddot -
 echo "ok   ddot: 17, 3 and 1 copies, said in the table, the run line and the JSON"
 
 # dgemm declares what its operands take: (16*16 + 2*16*16) * 8 = 6144
-# bytes, 22 others and the one in use. In CSV, the copies last.
-BMB_MACHINE_ROOT=$M level3/double/bmb_dgemm -x 0 -i 1 -k cold -m 16 -o "$T/dgemm.csv" >/dev/null 2>"$T/err" \
-    || fail "dgemm -k cold failed: $(cat "$T/err")"
-header=$(grep -v '^#' "$T/dgemm.csv" | sed -n 1p)
-row=$(grep -v '^#' "$T/dgemm.csv" | sed -n 2p)
-test "${header##*,}" = copies || fail "dgemm -k cold: the CSV's last column is ${header##*,}, not copies"
-test "${row##*,}" = 23 || fail "dgemm -k cold: ${row##*,} copies, expected 23"
-echo "ok   dgemm: 23 copies, from what its operands take, last in the CSV"
+# bytes, 22 others and the one in use. In CSV, the copies last. Each of
+# these two, where the backend gives the routine (#367).
+if ! bmb_missing dgemm; then
+    BMB_MACHINE_ROOT=$M level3/double/bmb_dgemm -x 0 -i 1 -k cold -m 16 -o "$T/dgemm.csv" >/dev/null 2>"$T/err" \
+        || fail "dgemm -k cold failed: $(cat "$T/err")"
+    header=$(grep -v '^#' "$T/dgemm.csv" | sed -n 1p)
+    row=$(grep -v '^#' "$T/dgemm.csv" | sed -n 2p)
+    test "${header##*,}" = copies || fail "dgemm -k cold: the CSV's last column is ${header##*,}, not copies"
+    test "${row##*,}" = 23 || fail "dgemm -k cold: ${row##*,} copies, expected 23"
+    echo "ok   dgemm: 23 copies, from what its operands take, last in the CSV"
+fi
 
 # dtrsm restores its operand before every call: under --cache cold, after
 # it instead, and the run is still checked and timed. (16*16 + 16*16) * 8
 # = 4096 bytes: 32 others and the one in use.
-BMB_MACHINE_ROOT=$M level3/double/bmb_dtrsm -x 2 -i 3 -c -k cold -m 16 -o "$T/dtrsm.json" >/dev/null 2>"$T/err" \
-    || fail "dtrsm -k cold failed: $(cat "$T/err")"
-test "$(copies "$T/dtrsm.json")" = 33 || fail "dtrsm -k cold: copies $(copies "$T/dtrsm.json"), expected 33"
-echo "ok   dtrsm: 33 copies, verified, restored after each call"
+if ! bmb_missing dtrsm; then
+    BMB_MACHINE_ROOT=$M level3/double/bmb_dtrsm -x 2 -i 3 -c -k cold -m 16 -o "$T/dtrsm.json" >/dev/null 2>"$T/err" \
+        || fail "dtrsm -k cold failed: $(cat "$T/err")"
+    test "$(copies "$T/dtrsm.json")" = 33 || fail "dtrsm -k cold: copies $(copies "$T/dtrsm.json"), expected 33"
+    echo "ok   dtrsm: 33 copies, verified, restored after each call"
+fi
 
 # Every benchmark, cold and checked: each says what its operands take,
 # and restores its copies so that each call still computes the right

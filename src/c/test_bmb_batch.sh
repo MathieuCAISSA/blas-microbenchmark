@@ -6,8 +6,10 @@
 # stop meaning anything (#48). They stay at one call per sample, which
 # the JSON gives as calls_per_sample and as the run block's batch, with
 # a warning; another routine keeps the batch it was given, without one.
-# Tiny sizes only.
+# A routine the backend does not give is left out (#367). Tiny sizes only.
 set -e
+# bmb_missing: a routine this build's backend does not give.
+. "${srcdir:-.}/test_helper.sh"
 
 T=batch-test.d
 
@@ -26,8 +28,12 @@ calls() {
 
 grep -v '^#' "${srcdir:-.}/routines.txt" | awk '$5 ~ /^(trmv|trsv|tpsv|tbsv|trmm|trsm)$/ { print $1, $2, $3 }' >"$T/reset" ||
     fail "no triangular routines in routines.txt"
+test "$(wc -l <"$T/reset")" -ge 20 || fail "only $(wc -l <"$T/reset") triangular routines in routines.txt"
 n=0
 while read -r r level prec; do
+    if bmb_missing "$r"; then
+        continue
+    fi
     case $prec in s) dir=single ;; d) dir=double ;; c) dir=complex ;; z) dir=complex16 ;; esac
     b=level$level/$dir/bmb_$r
     name=bmb_$r
@@ -41,9 +47,14 @@ while read -r r level prec; do
         || fail "$name -b 50: the run block does not give the batch size used, 1"
     n=$((n + 1))
 done <"$T/reset"
-test "$n" -ge 20 || fail "only $n triangular routines found"
-echo "ok   -b 50: the $n triangular multiplies and solves stay at one call per sample, say so, and record it"
+echo "ok   -b 50: the $n triangular multiplies and solves this build has stay at one call per sample, say so, and record it"
 
+if bmb_missing dgemv || bmb_missing dtrsv; then
+    rm -rf "$T"
+    echo "ok   dgemv or dtrsv not in this build: the batch kept elsewhere is not checked"
+    echo "all checks passed"
+    exit 0
+fi
 level2/double/bmb_dgemv -C -x 0 -i 2 -b 50 -s -m 8 -o "$T/dgemv.json" >/dev/null 2>"$T/dgemv.err" \
     || fail "dgemv -b 50 failed: $(cat "$T/dgemv.err")"
 test "$(calls "$T/dgemv.json")" = 50 || fail "dgemv -b 50: calls_per_sample $(calls "$T/dgemv.json")"

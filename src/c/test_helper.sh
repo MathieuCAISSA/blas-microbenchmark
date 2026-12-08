@@ -12,16 +12,40 @@ bmb_fail() {
     exit 1
 }
 
-# bmb_missing <routine>: true when the routine is an extension of the
-# BLAS (#171, "ext" in routines.txt) that this build's library does not
-# have (no HAVE_CBLAS_<FAMILY> in config.h), so that its program skips.
+# bmb_missing <routine>: true when this build's library lacks the
+# routine, so that its program skips: an extension of the BLAS (#171,
+# "ext" in routines.txt) without its HAVE_CBLAS_<FAMILY> in config.h, or
+# one a backend with only some of them does not list (#367).
 # For the tests that run every benchmark: routines.txt is bmb_table, by
 # default in their srcdir (src/c's), and top_builddir in their
 # environment.
 bmb_missing() {
+    # A backend with only some of the routines (Kokkos Kernels' layer,
+    # #367) lists the others, each between spaces.
+    case `sed -n 's/^#define BMB_BACKEND_MISSING "\(.*\)"$/\1/p' "${top_builddir:?top_builddir is not set}/config.h"` in
+        *" $1 "*) return 0 ;;
+    esac
     bmb_family=`awk -v r="$1" '!/^#/ && $1 == r && $6 == "ext" { print toupper($5) }' "${bmb_table:-${srcdir:-.}/routines.txt}"`
     [ -n "$bmb_family" ] || return 1
     ! grep -q "^#define HAVE_CBLAS_$bmb_family 1\$" "${top_builddir:?top_builddir is not set}/config.h"
+}
+
+# bmb_partial_backend: true when this build's backend gives only some of
+# the routines (#367), so that a count of all of them does not hold.
+bmb_partial_backend() {
+    grep -q '^#define BMB_BACKEND_MISSING ' "${top_builddir:?top_builddir is not set}/config.h"
+}
+
+# bmb_needs <routine>...: a test of the harness that runs these routines
+# skips, exit 77 and a message, where this build's backend lacks one of
+# them (#367): the other backends' builds run it.
+bmb_needs() {
+    for bmb_r in "$@"; do
+        if bmb_missing "$bmb_r"; then
+            echo "SKIP: this build's backend has no $bmb_r, which this test runs"
+            exit 77
+        fi
+    done
 }
 
 # bmb_known_wrong <program> <routine> [options...]: when the library is
@@ -182,6 +206,18 @@ bmb_check_run() {
     bmb_routine=$2
     bmb_rows=$3
     shift 3
+
+    # A routine this build's backend does not give (#367) skips, and
+    # must say so: exit 77 and the message, nothing measured. (An
+    # extension the library lacks skipped before, in bmb_skip_missing.)
+    if bmb_missing "$bmb_routine"; then
+        bmb_status=0
+        bmb_err=`"$bmb_prog" "$@" 2>&1 >/dev/null` || bmb_status=$?
+        [ "$bmb_status" -eq 77 ] && echo "$bmb_err" | grep -q "$bmb_routine: this build's .* has no cblas_$bmb_routine in its CBLAS layer" \
+            || bmb_fail "$bmb_routine: not given by this build's backend, and not skipped saying so (exit $bmb_status): $bmb_err"
+        echo "SKIP: $bmb_err"
+        exit 77
+    fi
 
     bmb_out=`"$bmb_prog" "$@"` || bmb_fail "$bmb_routine: exited $?"
 

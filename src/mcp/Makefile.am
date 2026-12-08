@@ -14,7 +14,9 @@ bmb_mcp: $(srcdir)/bmb_mcp.py Makefile
 
 TESTS = test_bmb_mcp.sh
 
-# test_bmb_mcp.sh checks --version against this build's version.
-AM_TESTS_ENVIRONMENT = PACKAGE_VERSION='$(PACKAGE_VERSION)'; export PACKAGE_VERSION;
+# test_bmb_mcp.sh checks --version against this build's version, and
+# reads config.h for the routines a backend lacks (#367).
+AM_TESTS_ENVIRONMENT = PACKAGE_VERSION='$(PACKAGE_VERSION)'; export PACKAGE_VERSION; \
+	top_builddir='$(top_builddir)'; export top_builddir;
 
 EXTRA_DIST = bmb_mcp.py $(TESTS)

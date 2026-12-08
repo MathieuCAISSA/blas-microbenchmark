@@ -110,6 +110,18 @@ done
 test "$n" -eq "$(grep -c '^[a-z]' "${srcdir:-.}/routines.txt")" || fail "$n benchmarks found, not the routines of routines.txt"
 echo "ok   all $n benchmarks checked on operands read from files in both layouts, a corrupted result caught"
 
+# The cases below run these routines. A backend without one of them
+# (#367) stops here, its own benchmarks checked above; the other
+# backends' builds run the rest.
+for r in ddot sdot cdotu zdotu idamax dgemm dgemv dgbmv dsyrk dtrsm dsymm dsymv dspmv dtpsv dtbsv; do
+    if bmb_missing "$r"; then
+        rm -rf "$T"
+        echo "ok   this build's backend has no $r: the cases that run it are left to the others"
+        echo "all checks passed"
+        exit 0
+    fi
+done
+
 # The shapes --trans and --side change, and the triangle --uplo picks.
 for layout in row col; do
     while read -r b opts; do

@@ -6,8 +6,13 @@
 # anything runs (a path outside the results directory, more threads
 # than CPUs, a name taken, an argument the tool or the benchmark does not
 # take), a run past the memory limit, one past the time cap, a wrong
-# result, and messages that are not requests. SKIPs without python3.
+# result, and messages that are not requests. SKIPs without python3, and
+# where the backend lacks ddot or dgemm, which it runs (#367).
 set -e
+# bmb_needs (test_helper.sh), with the table of routines it reads.
+bmb_table=${srcdir:-.}/../c/routines.txt
+. "${srcdir:-.}/../c/test_helper.sh"
+bmb_needs ddot dgemm
 
 R=./bmb_mcp
 T=mcp-test.d
