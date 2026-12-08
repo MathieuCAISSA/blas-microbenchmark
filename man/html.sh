@@ -162,6 +162,7 @@ Getting started|install|Install
 Getting started|first-run|Your first benchmarks
 Guides|compare|Compare libraries
 Guides|backends|The BLAS libraries
+Guides|kokkos|Kokkos Kernels
 Guides|hpc|On an HPC cluster
 Guides|reframe|ReFrame tests
 Guides|agents|With an AI agent

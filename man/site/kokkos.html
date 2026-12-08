@@ -1,0 +1,67 @@
+<!-- title: Kokkos Kernels -->
+<!-- description: What is measured when it is Kokkos Kernels: its own kernels or the BLAS behind it, how to build each, and how to compare them. -->
+<p><a href="https://kokkos.org">Kokkos</a> is a C++ library for writing code that runs on CPUs and GPUs alike; Trilinos and many applications of the US national laboratories are written on it. Kokkos Kernels is its library of linear algebra, and <code>KokkosBlas</code> its BLAS: the calls such a code makes where another would call a vendor BLAS. blas-microbenchmark measures it on the CPU, version 5.x, with <code>./configure --with-blas-backend=kokkos-kernels</code>.</p>
+
+<p>Unlike the other libraries, Kokkos Kernels does not decide alone what runs. Built without a third-party library (a <em>TPL</em>), it runs its own kernels. Built with one (OpenBLAS, MKL or ArmPL), it hands most calls to that library. The same <code>--with-blas-backend=kokkos-kernels</code> then measures two very different things, and each result says which it measured.</p>
+
+<h2 id="layer">What is called</h2>
+<p><code>KokkosBlas</code> is C++ templates over Kokkos <em>views</em>, with no C interface. The benchmarks call BLAS through CBLAS, so this project brings a CBLAS layer of its own, as it does for Netlib. Each <code>cblas_*</code> call wraps the benchmark's own buffers in views, without copying them. It calls <code>KokkosBlas</code> on an execution-space instance, and waits for the call to finish (a <em>fence</em>) before returning, as a CBLAS call has finished when it returns. A row-major matrix is given to Kokkos as row-major (<code>LayoutRight</code>), a column-major one as column-major (<code>LayoutLeft</code>), the leading dimension as the layout's stride.</p>
+
+<h2 id="routines">The routines it has</h2>
+<p>Those <code>KokkosBlas</code> has in BLAS's meaning:</p>
+<ul>
+<li>level 1: asum, axpy, axpby, nrm2, scal and swap in every precision; sdot, ddot, cdotc and zdotc; isamax, idamax, srot and drot;</li>
+<li>level 2: gemv in every precision; sger, dger, cgeru, zgeru, cgerc and zgerc; ssyr, dsyr, cher and zher; ssyr2, dsyr2, cher2 and zher2;</li>
+<li>level 3: gemm, trmm and trsm in every precision.</li>
+</ul>
+<p>The others are not there to measure, and their benchmarks exit 77, saying so. Some for a reason worth knowing:</p>
+<ul>
+<li>copy: Kokkos copies with <code>Kokkos::deep_copy</code>, outside <code>KokkosBlas</code>;</li>
+<li>cdotu and zdotu: <code>KokkosBlas::dot</code> always conjugates;</li>
+<li>icamax and izamax: <code>KokkosBlas::iamax</code> compares complex elements by their modulus, where BLAS adds the absolute values of their parts;</li>
+<li>symv, hemv, the triangular, packed and band matrix-vector routines, symm, hemm, syrk, herk, syr2k, her2k, gemmt: not in <code>KokkosBlas</code>.</li>
+</ul>
+<p>Its own trmm ignores <code>--diag U</code>, and multiplies by the diagonal stored in the matrix instead of a unit one (<a href="https://github.com/kokkos/kokkos-kernels/issues/3432">kokkos/kokkos-kernels#3432</a>, reported from here). <code>--verify</code>, on by default, stops on it with exit 2. A build with a TPL hands trmm to that library, which gets it right.</p>
+
+<h2 id="threads">Threads</h2>
+<p>With Kokkos built for OpenMP, <code>-t N</code> runs each call on an OpenMP instance of exactly <code>N</code> threads, whatever Kokkos started with. With a TPL, the library behind it is told the same count, as it would be if it were the backend. Without <code>-t</code>, <code>KOKKOS_NUM_THREADS</code>, then <code>OMP_NUM_THREADS</code>, as Kokkos reads them. Kokkos built for Serial alone runs on one thread, and refuses <code>-t</code> above 1 before measuring anything.</p>
+
+<h2 id="paths">Its own kernels, or a TPL</h2>
+<p>Built with a TPL (<code>KokkosKernels_ENABLE_TPL_BLAS</code>, <code>_MKL</code> or <code>_ARMPL</code>), Kokkos Kernels decides when it is compiled, from the types of the views, which calls go to that library. For the routines above, every precision in either storage order does. A few go back to its own kernel when the program runs: her and zher with a row-major matrix, which BLAS's her cannot take, and a complex syr with <code>"T"</code>, which BLAS does not have. Its public interface has no switch to run its own kernel where the TPL would be called, so measuring both takes two builds of Kokkos Kernels.</p>
+<p>What ran is therefore watched, not assumed. Kokkos Kernels names each call it makes, <code>KokkosBlas::gemm[TPL_BLAS,double]</code> when the library runs it, <code>KokkosBlas::gemm[ETI]</code> when its own kernel does. Each point's first call made outside the timing is watched through those names (the <code>--verify</code> call, else the first warm-up call, else the call that chooses the batch size). No call is added for it. Each result then says it, after the table on standard output, and in its files:</p>
+<pre># backend: kokkos-kernels (Kokkos Kernels 5.3.1, Kokkos 5.3.1, OpenMP, TPL BLAS (OpenBLAS 0.3.26))
+# kernels: OpenMP
+# path: via OpenBLAS 0.3.26</pre>
+<p>The path is <code>native</code> for its own kernels, <code>via</code> the library for a TPL, or <code>native and via …</code> when the points took both. In the JSON it is the field <code>path</code>. A run with no call outside the timing (<code>-C -x 0 -w 0 -b 1</code>) is not watched, and says nothing rather than guess.</p>
+<p><code>bmb_report</code> makes each path a series of its own, and a history of its own, named after it: <em>kokkos-kernels · native</em>, <em>kokkos-kernels · via OpenBLAS 0.3.26</em>. They are never averaged together, nor with the library alone.</p>
+
+<h2 id="build">Building Kokkos Kernels</h2>
+<p>Debian and Ubuntu package Kokkos 3.7 at most, and Kokkos Kernels only inside Trilinos: build both with CMake, or with Spack. Only the BLAS component is needed, in the four precisions the benchmarks have. Its own kernels, on OpenMP:</p>
+<pre>cmake -S kokkos-5.3.1 -B build-kokkos -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/kokkos -DCMAKE_CXX_STANDARD=20 -DBUILD_SHARED_LIBS=ON -DKokkos_ENABLE_OPENMP=ON -DKokkos_ENABLE_SERIAL=ON
+cmake --build build-kokkos &amp;&amp; cmake --install build-kokkos
+cmake -S kokkos-kernels-5.3.1 -B build-kk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/kokkos -DBUILD_SHARED_LIBS=ON -DKokkos_ROOT=$HOME/kokkos -DKokkosKernels_ENABLE_ALL_COMPONENTS=OFF -DKokkosKernels_ENABLE_COMPONENT_BLAS=ON -DKokkosKernels_INST_FLOAT=ON -DKokkosKernels_INST_COMPLEX_FLOAT=ON -DKokkosKernels_INST_COMPLEX_DOUBLE=ON
+cmake --build build-kk &amp;&amp; cmake --install build-kk</pre>
+<p>With OpenBLAS as its TPL, the second <code>cmake -S kokkos-kernels-5.3.1</code> takes, into another prefix (Kokkos installed there too):</p>
+<pre>-DKokkosKernels_ENABLE_TPL_BLAS=ON -DKokkosKernels_ENABLE_TPL_LAPACK=OFF -DBLAS_LIBRARIES=openblas -DBLAS_LIBRARY_DIRS=/usr/lib/x86_64-linux-gnu "-DF77_BLAS_MANGLE=(name,NAME) name ## _"</pre>
+<p>Three things to know:</p>
+<ul>
+<li><code>BLAS_LIBRARIES</code> takes a library's name, <code>openblas</code>, not a path to it;</li>
+<li>without a Fortran compiler, CMake cannot work out how BLAS's functions are named, and <code>F77_BLAS_MANGLE</code> tells it: <code>dgemm_</code>, as OpenBLAS and gfortran name them;</li>
+<li>Kokkos Kernels' complex rot calls <code>crot_</code> and <code>zrot_</code>, which are LAPACK's: an OpenBLAS built without LAPACK (<code>NO_LAPACK=1</code>) does not link. Debian's and Ubuntu's has it.</li>
+</ul>
+<p>With Spack, <code>spack install kokkos-kernels +openmp</code>, and <code>+blas</code> with the BLAS of your choice for a TPL. Then, for each build, in a directory of its own:</p>
+<pre>../configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT=$HOME/kokkos Kokkos_ROOT=$HOME/kokkos</pre>
+<p><code>configure</code> also reads <code>KOKKOS_KERNELS_ROOT</code> and <code>KOKKOS_ROOT</code>, as Spack and modules set them.</p>
+
+<h2 id="compare">Comparing its kernels, the TPL, and the library alone</h2>
+<p>Three builds of blas-microbenchmark answer the questions worth asking: what its own kernels reach, and what the Kokkos layer costs over the library it calls. One build on Kokkos Kernels without a TPL, one on Kokkos Kernels with OpenBLAS, and one on that same OpenBLAS alone. <code>bmb_suite</code> runs them one after the other, and <code>bmb_report</code> sets them side by side:</p>
+<pre>bmb_suite --blas native=$HOME/bmb-kokkos --blas tpl=$HOME/bmb-kokkos-openblas --blas openblas=$HOME/bmb-openblas --routine dgemm,dgemv,ddot,daxpy -o kokkos-results
+bmb_report kokkos-results &gt; kokkos.html</pre>
+<p>Measured once on a laptop (Intel Core Ultra 7 155U, WSL2, Kokkos Kernels 5.3.1, Ubuntu's OpenBLAS 0.3.26), in GFLOP/s:</p>
+<table class="grid">
+<tr><th>Routine, size</th><th>Threads</th><th>Its own kernels</th><th>Via OpenBLAS</th><th>OpenBLAS alone</th></tr>
+<tr><td>dgemm 1024</td><td>1</td><td>7.7</td><td>59.3</td><td>63.2</td></tr>
+<tr><td>dgemm 2048</td><td>4</td><td>21.1</td><td>118.2</td><td>114.5</td></tr>
+<tr><td>dgemv 1024</td><td>1</td><td>4.3</td><td>13.2</td><td>13.8</td></tr>
+</table>
+<p>Through the TPL, Kokkos Kernels is OpenBLAS: the two differ by no more than one run differs from the next, and the layer costs nothing measurable at these sizes. Its own kernels are another library, here an eighth of OpenBLAS in dgemm on one core and a fifth on four. Which is why a result that does not say its path cannot be read.</p>

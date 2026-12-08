@@ -51,6 +51,7 @@ FLEXIBLAS=BLIS-OPENMP bmb_dgemm -m 512:2048 -o blis.json</pre>
 <p>The BLAS of Kokkos, <code>KokkosBlas</code>, which codes written on Kokkos (Trilinos, many DOE applications) call rather than a vendor BLAS. Version 5.x, run on the CPU through OpenMP or Serial, with the threads <code>-t</code> gives. It has no C interface, so the benchmarks bring one, as for Netlib; the routines it does not have measure nothing and exit 77. <code>--version</code> and every result give both versions and the execution space. Neither Kokkos nor Kokkos Kernels is packaged recently enough by Debian or Ubuntu: build them with CMake, or with Spack, and point <code>configure</code> at them.</p>
 <pre>spack install kokkos-kernels +openmp
 ./configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT=$(spack location -i kokkos-kernels) Kokkos_ROOT=$(spack location -i kokkos)</pre>
+<p>Built with a third-party BLAS (a TPL), Kokkos Kernels hands its calls to that library, and its results are that library's: each result says which ran, its own kernels or the TPL. <a href="kokkos.html">Kokkos Kernels</a> explains the two, how to build each, and how to compare them.</p>
 
 <div class="callout"><p>GPU libraries (cuBLAS, rocBLAS, MAGMA, …) are planned for 2.0: see the <a href="https://github.com/users/MathieuCAISSA/projects/2">project</a>.</p></div>
 
@@ -65,7 +66,7 @@ FLEXIBLAS=BLIS-OPENMP bmb_dgemm -m 512:2048 -o blis.json</pre>
 <tr><td>NVIDIA NVPL</td><td>yes</td><td>yes</td><td>no</td></tr>
 <tr><td>ArmPL</td><td>yes</td><td>yes</td><td>yes</td></tr>
 <tr><td>Netlib</td><td>no</td><td>no</td><td>no</td></tr>
-<tr><td>Kokkos Kernels</td><td>no</td><td>no</td><td>no</td></tr>
+<tr><td>Kokkos Kernels</td><td>yes</td><td>no</td><td>no</td></tr>
 </table>
 <p>Ubuntu's OpenBLAS package is built without bfloat16, and its 0.3.26 does not declare <code>gemmt</code>. Some OpenBLAS versions compute some of these wrong; <code>--verify</code> stops on them, and <a href="blas-microbenchmark.html">the manual</a> says which.</p>
 

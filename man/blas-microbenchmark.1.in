@@ -168,6 +168,10 @@ Its trmm ignores
 and multiplies by the stored diagonal (kokkos/kokkos\-kernels#3432):
 .B \-\-verify
 stops on it, exit 2.
+The site's guide to Kokkos Kernels,
+https://mathieucaissa.github.io/blas\-microbenchmark/kokkos.html,
+explains its own kernels and a TPL behind them, and how to build and
+compare both.
 .PP
 Level 1 routines are sized with
 .BR \-v .
