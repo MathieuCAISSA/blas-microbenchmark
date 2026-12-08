@@ -10,6 +10,7 @@
 # where the backend lacks ddot or dgemm, which it runs (#367).
 set -e
 # bmb_needs (test_helper.sh), with the table of routines it reads.
+# shellcheck disable=SC2034 # read by test_helper.sh's bmb_missing
 bmb_table=${srcdir:-.}/../c/routines.txt
 . "${srcdir:-.}/../c/test_helper.sh"
 bmb_needs ddot dgemm
