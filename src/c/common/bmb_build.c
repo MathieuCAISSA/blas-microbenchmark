@@ -213,10 +213,10 @@ const char *bmb_build_path(unsigned int paths)
     if (tpl == NULL) {
         tpl = "a TPL";
     }
-    if (paths == (BMB_BUILD_PATH_NATIVE | BMB_BUILD_PATH_TPL)) {
-        snprintf(name, sizeof(name), "native and via %s", tpl);
-    } else if (paths == BMB_BUILD_PATH_TPL) {
-        snprintf(name, sizeof(name), "via %s", tpl);
+    if (paths == (BMB_BUILD_PATH_NATIVE | BMB_BUILD_PATH_TPL)) { /* GCOVR_EXCL_BR_LINE: a TPL's paths, in the kokkos-kernels job's tpl-blas leg, which no coverage job is */
+        snprintf(name, sizeof(name), "native and via %s", tpl); /* GCOVR_EXCL_LINE: a TPL's paths, in the tpl-blas leg, which no coverage job is */
+    } else if (paths == BMB_BUILD_PATH_TPL) { /* GCOVR_EXCL_BR_LINE: a TPL's paths, in the tpl-blas leg, which no coverage job is */
+        snprintf(name, sizeof(name), "via %s", tpl); /* GCOVR_EXCL_LINE: a TPL's paths, in the tpl-blas leg, which no coverage job is */
     } else {
         snprintf(name, sizeof(name), "native");
     }

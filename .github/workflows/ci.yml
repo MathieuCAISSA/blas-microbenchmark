@@ -918,7 +918,9 @@ jobs:
       # every benchmark checked through it, so that its lines count.
       - name: make check, Kokkos Kernels' kernels forced
         if: matrix.backend == 'kokkos-kernels'
-        run: BMB_KOKKOS_NATIVE=1 make -C build/src/c check-TESTS TESTS=test_bmb_verify.sh
+        run: |
+          BMB_KOKKOS_NATIVE=1 make -C build/src/c check-TESTS TESTS=test_bmb_verify.sh
+          BMB_KOKKOS_NATIVE=1 make -C build/src/c/common check-TESTS TESTS=test_kokkos_cblas
 
       # The tests' own code is left out (test_*, and the fuzz targets'
       # fuzz_*): what matters is what they reach.
