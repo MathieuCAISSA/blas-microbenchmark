@@ -33,6 +33,11 @@ releases with the same major version can be compared and read by the same
   some calls back (zher with a row-major matrix). `bmb_report` keeps the
   paths apart, as series and as histories, named after them.
 
+- `BMB_KOKKOS_NATIVE=1` runs Kokkos Kernels' own kernels in a build with
+  a TPL (#380), so that one build measures both paths, the result
+  recording the variable and `# path: native`; through Kokkos Kernels'
+  internal dispatch classes, which `configure` checks, the variable
+  refused where they are of another shape.
 - Spack: `blas-microbenchmark +kokkos` builds the benchmarks against
   Kokkos Kernels 5.x (#372), its own kernels or its TPL as Kokkos
   Kernels' spec says (`^kokkos-kernels +openmp +blas`); ReFrame's

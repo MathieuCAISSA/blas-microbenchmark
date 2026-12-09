@@ -675,6 +675,15 @@ jobs:
         if: env.BUILD == 'true'
         run: .github/scripts/verify-sweep.sh build
 
+      # The same build, its own kernels forced where its TPL would take
+      # the calls (#380): configure must have found the dispatch classes,
+      # and every benchmark must pass on that path too.
+      - name: Its own kernels, forced (BMB_KOKKOS_NATIVE=1)
+        if: env.BUILD == 'true' && matrix.variant == 'tpl-blas'
+        run: |
+          grep -q '^#define BMB_KOKKOS_IMPL 1$' build/config.h
+          BMB_KOKKOS_NATIVE=1 .github/scripts/verify-sweep.sh build
+
       - name: Upload test logs
         if: always() && env.BUILD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -904,6 +913,12 @@ jobs:
 
       - name: make check
         run: make -C build check
+
+      # bmb_kokkos_native.hpp runs under BMB_KOKKOS_NATIVE=1 only (#380):
+      # every benchmark checked through it, so that its lines count.
+      - name: make check, Kokkos Kernels' kernels forced
+        if: matrix.backend == 'kokkos-kernels'
+        run: BMB_KOKKOS_NATIVE=1 make -C build/src/c check-TESTS TESTS=test_bmb_verify.sh
 
       # The tests' own code is left out (test_*, and the fuzz targets'
       # fuzz_*): what matters is what they reach.

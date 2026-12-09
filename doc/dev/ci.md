@@ -72,7 +72,12 @@ why the job runs on `ubuntu-latest` as they do. Each leg checks that
 `configure` found Kokkos Kernels with one thread exactly where Kokkos has
 no OpenMP (`BMB_ONE_THREAD`), and that `--version` names the execution
 space and the TPL it was built with, then runs `make check` and the
-verification sweep, at one thread on `serial`. The job always runs, and
+verification sweep, at one thread on `serial`; on `tpl-blas`, the sweep
+again with `BMB_KOKKOS_NATIVE=1`, Kokkos Kernels' own kernels forced where
+its TPL would take the calls (#380), after checking `configure` found the
+dispatch classes it calls. The `coverage` job's `kokkos-kernels` leg runs
+`test_bmb_verify.sh` once more the same way, so that the header those
+calls are in counts. The job always runs, and
 skips its steps on a documentation-only pull request (`BUILD`): a matrix
 job skipped as a whole reports one check, `kokkos-kernels`, and never
 its legs, which are required (#400).

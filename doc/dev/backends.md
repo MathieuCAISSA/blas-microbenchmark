@@ -302,8 +302,8 @@ reference BLAS, and the benchmark sources do not change:
   when its view types are ones the TPL takes (`gemm_tpl_spec_avail<...>`,
   decided when it compiles): measured that way, it is that library
   measured again, through the Kokkos layer. Its public API cannot send
-  such a call to its own kernel instead (#380 would, through
-  `KokkosBlas::Impl`), so the two are two builds. And the build does not
+  such a call to its own kernel instead: `BMB_KOKKOS_NATIVE=1` does
+  (below), or two builds. And the build does not
   decide alone: a TPL's wrapper hands some calls back to the kernel (her
   with a row-major matrix, a complex syr with `"T"`), and gemm of one
   column is a gemv. So the path is watched, not deduced: from a point's
@@ -323,6 +323,34 @@ reference BLAS, and the benchmark sources do not change:
   names it after it ("kokkos-kernels · via OpenBLAS 0.3.26"), so that the
   two paths, and the library alone, are three series, and three
   histories (`test_report.js`).
+  - **`BMB_KOKKOS_NATIVE=1`** (#380) runs Kokkos Kernels' own kernels in
+    a build with a TPL, so that one build measures both. KokkosBlas's
+    public functions pick the path by the views' types when they are
+    compiled; the pick is the dispatch class's template parameter
+    (`KokkosBlas::Impl::GEMM<..., tpl_spec_avail, eti_spec_avail>`), which
+    KokkosBlas's own gemv sets to false for the calls its TPL cannot
+    take. `src/c/kokkos/bmb_kokkos_native.hpp` holds a `bmb_kk::f` for
+    each of the 15 `KokkosBlas::f` the layer calls: the same internal
+    view types, early returns (gemm's scaling where alpha or K is 0, its
+    GEMV for one column) and dispatch class, `tpl_spec_avail` false,
+    `eti_spec_avail` as KokkosBlas computes it, so the library's compiled
+    kernel is still the one run. `BMB_KK(f, ...)` picks one or the other
+    on the variable, read once as Kokkos starts. `Impl` is not Kokkos
+    Kernels' public interface and may change in any release: `configure`
+    compiles the header against the Kokkos Kernels it found, every call
+    it makes, and defines `BMB_KOKKOS_IMPL` where it compiles; elsewhere
+    the build goes on without it and the variable is refused, exit 1.
+    The variable is recorded with the run (`# environment:`), and the
+    path says `native`. Measured once (2026-12-09, the laptop on
+    battery), dgemm 1024 ran at 2.27 and 15.3 GFLOP/s on 1 and 4 threads
+    forced native in the build with OpenBLAS as TPL, 2.22 and 15.2 in
+    the build without a TPL: the same kernels; the TPL gave 20.9 and 81.
+    Watching the paths showed three routines Kokkos Kernels 5.3.1 never
+    hands to its TPL, whatever the build: swap and rot, whose TPL is
+    declared for views of `HostSpace` where KokkosBlas passes views of the
+    execution space, and iamax, declared for an `unsigned long` index
+    where KokkosBlas passes an `int64_t` (kokkos/kokkos-kernels#3435,
+    reported from here).
   - Building Kokkos Kernels with a TPL: `-DKokkosKernels_ENABLE_TPL_BLAS=
     ON -DBLAS_LIBRARIES=openblas -DBLAS_LIBRARY_DIRS=<dir>` (a name, not
     a path). Without a Fortran compiler, `-DF77_BLAS_MANGLE="(name,NAME)

@@ -98,7 +98,7 @@ endif
 # in C++, over KokkosBlas, and stubs for the routines it does not give.
 if BLAS_BACKEND_KOKKOS_KERNELS
 libbmbcommon_a_SOURCES += ../kokkos/bmb_kokkos_cblas.cpp ../kokkos/bmb_kokkos_missing.c \
-	../kokkos/bmb_kokkos.h ../kokkos/cblas.h
+	../kokkos/bmb_kokkos.h ../kokkos/bmb_kokkos_native.hpp ../kokkos/cblas.h
 
 # Its views over the benchmark's buffers, its thread counts and its
 # provenance, checked against plain loops.
@@ -112,7 +112,7 @@ TESTS = $(check_PROGRAMS)
 # Listed unconditionally so `make dist` ships them whatever this build was
 # configured for.
 EXTRA_libbmbcommon_a_SOURCES = ../netlib/bmb_netlib_cblas.c ../netlib/cblas.h \
-	../kokkos/bmb_kokkos_cblas.cpp ../kokkos/bmb_kokkos_missing.c ../kokkos/bmb_kokkos.h ../kokkos/cblas.h
+	../kokkos/bmb_kokkos_cblas.cpp ../kokkos/bmb_kokkos_missing.c ../kokkos/bmb_kokkos.h ../kokkos/bmb_kokkos_native.hpp ../kokkos/cblas.h
 MACHINE_FIXTURES = \
 	fixtures/machine/README \
 	fixtures/machine/aarch64/proc/cpuinfo \

@@ -572,6 +572,42 @@ AS_CASE(["$bmb_blas_backend"],
       [AC_MSG_RESULT([yes])],
       [AC_MSG_RESULT([no])
        AC_MSG_ERROR([Kokkos Kernels does not link (-lkokkoskernels -lkokkoscontainers -lkokkoscore). Set KokkosKernels_ROOT and Kokkos_ROOT to their install prefixes, or pass --with-blas-libpath/LDFLAGS.])])
+    dnl BMB_KOKKOS_NATIVE=1 (#380) calls KokkosBlas::Impl's dispatch
+    dnl classes, which are not Kokkos Kernels' public interface: the
+    dnl header that does is compiled here against this Kokkos Kernels, every
+    dnl call it makes. Of another shape, the build goes on without it, and
+    dnl the variable is refused at run time, said so.
+    AC_MSG_CHECKING([whether Kokkos Kernels' dispatch classes take tpl_spec_avail, for BMB_KOKKOS_NATIVE])
+    bmb_save_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="-I$srcdir/src/c/kokkos $CPPFLAGS"
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include "bmb_kokkos_native.hpp"]], [[
+      using bmb_kk::Unmanaged;
+      bmb_kk::Space s;
+      Kokkos::View<const double *, Kokkos::LayoutLeft, Kokkos::HostSpace, Unmanaged> x;
+      Kokkos::View<double *, Kokkos::LayoutLeft, Kokkos::HostSpace, Unmanaged> y;
+      Kokkos::View<double **, Kokkos::LayoutLeft, Kokkos::HostSpace, Unmanaged> a;
+      Kokkos::View<double **, Kokkos::LayoutRight, Kokkos::HostSpace, Unmanaged> r;
+      Kokkos::View<double, Kokkos::HostSpace, Unmanaged> c(nullptr), t(nullptr);
+      double z = bmb_kk::dot(s, x, x) + bmb_kk::nrm1(s, x) + bmb_kk::nrm2(s, x) + double(bmb_kk::iamax(s, x));
+      bmb_kk::axpby(s, 1.0, x, 1.0, y);
+      bmb_kk::scal(s, y, 1.0, y);
+      bmb_kk::swap(s, y, y);
+      bmb_kk::rot(s, y, y, c, t);
+      bmb_kk::gemv(s, "N", 1.0, a, x, 0.0, y);
+      bmb_kk::ger(s, "T", 1.0, x, x, a);
+      bmb_kk::syr(s, "T", "U", 1.0, x, a);
+      bmb_kk::syr2(s, "T", "U", 1.0, x, x, a);
+      bmb_kk::gemm(s, "N", "N", 1.0, a, a, 0.0, a);
+      bmb_kk::gemm(s, "N", "N", 1.0, r, r, 0.0, r);
+      bmb_kk::trmm(s, "L", "U", "N", "N", 1.0, a, a);
+      bmb_kk::trsm(s, "L", "U", "N", "N", 1.0, r, r);
+      return z != 0.0;]])],
+      [AC_MSG_RESULT([yes])
+       AC_DEFINE([BMB_KOKKOS_IMPL], [1],
+         [Define to 1 if Kokkos Kernels' dispatch classes have the shape BMB_KOKKOS_NATIVE calls.])],
+      [AC_MSG_RESULT([no])
+       AC_MSG_WARN([Kokkos Kernels' dispatch classes are not of the shape src/c/kokkos/bmb_kokkos_native.hpp calls: BMB_KOKKOS_NATIVE=1 will be refused.])])
+    CPPFLAGS="$bmb_save_CPPFLAGS"
     AC_LANG_POP([C++])
     CXXFLAGS="$bmb_save_CXXFLAGS"
     AC_SUBST([BMB_KOKKOS_CXXFLAGS])
