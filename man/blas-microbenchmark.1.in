@@ -1279,9 +1279,10 @@ and the variables set among those that change what a BLAS library does:
 .BR MKL_THREADING_LAYER ,
 .BR MKL_ENABLE_INSTRUCTIONS ,
 .BR MKL_CBWR ,
-.B FLEXIBLAS
+.BR FLEXIBLAS ,
+.B KOKKOS_NUM_THREADS
 and
-.BR KOKKOS_NUM_THREADS .
+.BR BMB_KOKKOS_NATIVE .
 With
 .BR \-l ,
 a
@@ -1527,6 +1528,17 @@ pin the threads of the OpenMP-threaded libraries.
 .PP
 The results record these variables, and the others that change what the
 library does, when they are set (OUTPUT).
+.PP
+.BR BMB_KOKKOS_NATIVE=1 ,
+with Kokkos Kernels built with a TPL, runs its own kernels where the TPL
+would take the call: one build measures both (OUTPUT's
+.B "# path:"
+says which ran).
+Kokkos Kernels' public interface cannot do it; its dispatch classes,
+which are not that interface, can, and
+.B configure
+checks they have the shape the benchmarks call.
+Where they do not, the variable is refused, exit 1.
 .PP
 .BR NO_COLOR ,
 when set and not empty, turns off the colours of warnings and errors,

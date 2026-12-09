@@ -79,10 +79,15 @@ bmb_known_wrong() {
     # Kokkos Kernels' trmm ignores --diag U and multiplies by the stored
     # diagonal (kokkos/kokkos-kernels#3432, reported from here, #369): in
     # every version so far, 5.3.1 the latest. Its own kernel's bug: with a
-    # TPL, every trmm goes to the library (#370), which gets it right.
+    # TPL, every trmm goes to the library (#370), which gets it right,
+    # unless BMB_KOKKOS_NATIVE=1 runs the kernel there too (#380).
     case $kw_backend in
-        "kokkos-kernels (Kokkos Kernels "*", no TPL)")
+        "kokkos-kernels (Kokkos Kernels "*)
             case $kw_r in ?trmm) ;; *) return 0 ;; esac
+            case $kw_backend in
+                *", no TPL)") ;;
+                *) [ "${BMB_KOKKOS_NATIVE:-}" = 1 ] || return 0 ;;
+            esac
             kw_diag=N
             while [ $# -gt 0 ]; do
                 case $1 in

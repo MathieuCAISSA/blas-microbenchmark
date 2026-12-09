@@ -21,7 +21,7 @@ static const char *const bmb_run_variables[] = {
     "BLIS_ARCH_TYPE", "AOCL_ENABLE_INSTRUCTIONS",
     "MKL_NUM_THREADS", "MKL_DOMAIN_NUM_THREADS", "MKL_DYNAMIC", "MKL_THREADING_LAYER",
     "MKL_ENABLE_INSTRUCTIONS", "MKL_CBWR",
-    "FLEXIBLAS", "KOKKOS_NUM_THREADS"
+    "FLEXIBLAS", "KOKKOS_NUM_THREADS", "BMB_KOKKOS_NATIVE"
 };
 
 #define BMB_RUN_VARIABLES (sizeof(bmb_run_variables) / sizeof(bmb_run_variables[0]))

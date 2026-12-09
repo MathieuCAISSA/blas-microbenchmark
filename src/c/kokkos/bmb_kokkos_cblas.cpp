@@ -16,6 +16,8 @@
 
 #include <dlfcn.h>
 
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -64,6 +66,28 @@ using Complex16 = Kokkos::complex<double>;
 /* The instance the calls run on. */
 std::unique_ptr<Space> bmb_space;
 
+/* BMB_KOKKOS_NATIVE=1 (#380): Kokkos Kernels' own kernels, even where its
+ * TPL would take the call (bmb_kokkos_native.hpp). Its public functions
+ * choose the TPL by the views' types when they are compiled, and have no
+ * switch. Read once, as Kokkos starts; refused, said so, where configure
+ * found the dispatch classes of another shape. */
+bool bmb_native;
+
+} // namespace
+
+#if defined(BMB_KOKKOS_IMPL)
+#include "bmb_kokkos_native.hpp"
+#endif
+
+namespace {
+
+/* KokkosBlas::f, or with BMB_KOKKOS_NATIVE=1, its own kernel (bmb_kk::f). */
+#if defined(BMB_KOKKOS_IMPL)
+#define BMB_KK(f, ...) (bmb_native ? bmb_kk::f(__VA_ARGS__) : KokkosBlas::f(__VA_ARGS__))
+#else
+#define BMB_KK(f, ...) KokkosBlas::f(__VA_ARGS__)
+#endif
+
 void bmb_finalize()
 {
     bmb_space.reset();
@@ -98,6 +122,15 @@ void bmb_initialize(unsigned int count)
         setenv("KOKKOS_NUM_THREADS", saved.c_str(), 1);
     }
     std::atexit(bmb_finalize);
+    const char *native = std::getenv("BMB_KOKKOS_NATIVE");
+    bmb_native = native != nullptr && std::strcmp(native, "1") == 0;
+#if !defined(BMB_KOKKOS_IMPL)
+    if (bmb_native) {
+        std::fprintf(stderr, "BMB_KOKKOS_NATIVE=1: this Kokkos Kernels' dispatch classes are not of the shape this "
+                             "build calls (configure said so); its own kernels cannot be forced.\n");
+        std::exit(EXIT_FAILURE);
+    }
+#endif
 }
 
 /* Every benchmark here passes increments of 1; another would read the
@@ -135,27 +168,27 @@ void bmb_fence()
 template <typename T>
 T bmb_dot(int n, const void *x, int incx, const void *y, int incy, const char *name)
 {
-    return KokkosBlas::dot(*bmb_space, bmb_in<T>(n, x, incx, name), bmb_in<T>(n, y, incy, name));
+    return BMB_KK(dot, *bmb_space, bmb_in<T>(n, x, incx, name), bmb_in<T>(n, y, incy, name));
 }
 
 /* The sum of |re| + |im|, as BLAS's asum is: Kokkos Kernels' nrm1. */
 template <typename T>
 auto bmb_asum(int n, const void *x, int incx, const char *name)
 {
-    return KokkosBlas::nrm1(*bmb_space, bmb_in<T>(n, x, incx, name));
+    return BMB_KK(nrm1, *bmb_space, bmb_in<T>(n, x, incx, name));
 }
 
 template <typename T>
 auto bmb_nrm2(int n, const void *x, int incx, const char *name)
 {
-    return KokkosBlas::nrm2(*bmb_space, bmb_in<T>(n, x, incx, name));
+    return BMB_KK(nrm2, *bmb_space, bmb_in<T>(n, x, incx, name));
 }
 
 /* y = alpha x + beta y; axpy is beta 1. */
 template <typename T>
 void bmb_axpby(int n, T alpha, const void *x, int incx, T beta, void *y, int incy, const char *name)
 {
-    KokkosBlas::axpby(*bmb_space, alpha, bmb_in<T>(n, x, incx, name), beta, bmb_out<T>(n, y, incy, name));
+    BMB_KK(axpby, *bmb_space, alpha, bmb_in<T>(n, x, incx, name), beta, bmb_out<T>(n, y, incy, name));
     bmb_fence();
 }
 
@@ -165,14 +198,14 @@ void bmb_scal(int n, T alpha, void *x, int incx, const char *name)
 {
     const Vector<T> v = bmb_out<T>(n, x, incx, name);
 
-    KokkosBlas::scal(*bmb_space, v, alpha, v);
+    BMB_KK(scal, *bmb_space, v, alpha, v);
     bmb_fence();
 }
 
 template <typename T>
 void bmb_swap(int n, void *x, int incx, void *y, int incy, const char *name)
 {
-    KokkosBlas::swap(*bmb_space, bmb_out<T>(n, x, incx, name), bmb_out<T>(n, y, incy, name));
+    BMB_KK(swap, *bmb_space, bmb_out<T>(n, x, incx, name), bmb_out<T>(n, y, incy, name));
     bmb_fence();
 }
 
@@ -182,7 +215,7 @@ void bmb_swap(int n, void *x, int incx, void *y, int incy, const char *name)
 template <typename T>
 std::size_t bmb_iamax(int n, const void *x, int incx, const char *name)
 {
-    const std::size_t i = KokkosBlas::iamax(*bmb_space, bmb_in<T>(n, x, incx, name));
+    const std::size_t i = BMB_KK(iamax, *bmb_space, bmb_in<T>(n, x, incx, name));
 
     return i > 0 ? i - 1 : 0;
 }
@@ -194,7 +227,7 @@ void bmb_rot(int n, void *x, int incx, void *y, int incy, T c, T s, const char *
 {
     const Kokkos::View<T, Kokkos::HostSpace, Unmanaged> vc(&c), vs(&s);
 
-    KokkosBlas::rot(*bmb_space, bmb_out<T>(n, x, incx, name), bmb_out<T>(n, y, incy, name), vc, vs);
+    BMB_KK(rot, *bmb_space, bmb_out<T>(n, x, incx, name), bmb_out<T>(n, y, incy, name), vc, vs);
     bmb_fence();
 }
 
@@ -246,7 +279,7 @@ void bmb_gemv(CBLAS_ORDER order, CBLAS_TRANSPOSE ta, int m, int n, T alpha, cons
     const int lx = ta == CblasNoTrans ? n : m, ly = ta == CblasNoTrans ? m : n;
 
     bmb_order(order, [&]<typename L>() {
-        KokkosBlas::gemv(*bmb_space, bmb_trans(ta), alpha, bmb_matrix<T, L>(a, m, n, lda),
+        BMB_KK(gemv, *bmb_space, bmb_trans(ta), alpha, bmb_matrix<T, L>(a, m, n, lda),
                          bmb_in<T>(lx, x, incx, name), beta, bmb_out<T>(ly, y, incy, name));
     });
     bmb_fence();
@@ -258,7 +291,7 @@ void bmb_ger(CBLAS_ORDER order, const char *h, int m, int n, T alpha, const void
              int incy, void *a, int lda, const char *name)
 {
     bmb_order(order, [&]<typename L>() {
-        KokkosBlas::ger(*bmb_space, h, alpha, bmb_in<T>(m, x, incx, name), bmb_in<T>(n, y, incy, name),
+        BMB_KK(ger, *bmb_space, h, alpha, bmb_in<T>(m, x, incx, name), bmb_in<T>(n, y, incy, name),
                         bmb_matrix<T, L>(a, m, n, lda));
     });
     bmb_fence();
@@ -270,7 +303,7 @@ void bmb_syr(CBLAS_ORDER order, const char *h, CBLAS_UPLO uplo, int n, T alpha, 
              int lda, const char *name)
 {
     bmb_order(order, [&]<typename L>() {
-        KokkosBlas::syr(*bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
+        BMB_KK(syr, *bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
                         bmb_matrix<T, L>(a, n, n, lda));
     });
     bmb_fence();
@@ -282,7 +315,7 @@ void bmb_syr2(CBLAS_ORDER order, const char *h, CBLAS_UPLO uplo, int n, T alpha,
               const void *y, int incy, void *a, int lda, const char *name)
 {
     bmb_order(order, [&]<typename L>() {
-        KokkosBlas::syr2(*bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
+        BMB_KK(syr2, *bmb_space, h, bmb_uplo(uplo), alpha, bmb_in<T>(n, x, incx, name),
                          bmb_in<T>(n, y, incy, name), bmb_matrix<T, L>(a, n, n, lda));
     });
     bmb_fence();
@@ -296,7 +329,7 @@ void bmb_gemm(CBLAS_ORDER order, CBLAS_TRANSPOSE ta, CBLAS_TRANSPOSE tb, int m, 
     const bool na = ta == CblasNoTrans, nb = tb == CblasNoTrans;
 
     bmb_order(order, [&]<typename L>() {
-        KokkosBlas::gemm(*bmb_space, bmb_trans(ta), bmb_trans(tb), alpha,
+        BMB_KK(gemm, *bmb_space, bmb_trans(ta), bmb_trans(tb), alpha,
                          bmb_matrix<T, L>(a, na ? m : k, na ? k : m, lda),
                          bmb_matrix<T, L>(b, nb ? k : n, nb ? n : k, ldb), beta, bmb_matrix<T, L>(c, m, n, ldc));
     });
@@ -316,9 +349,9 @@ void bmb_tr(CBLAS_ORDER order, CBLAS_SIDE side, CBLAS_UPLO uplo, CBLAS_TRANSPOSE
         const Matrix<T, L> va = bmb_matrix<T, L>(a, na, na, lda), vb = bmb_matrix<T, L>(b, m, n, ldb);
 
         if constexpr (Solve) {
-            KokkosBlas::trsm(*bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
+            BMB_KK(trsm, *bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
         } else {
-            KokkosBlas::trmm(*bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
+            BMB_KK(trmm, *bmb_space, sd, bmb_uplo(uplo), bmb_trans(ta), dg, alpha, va, vb);
         }
     });
     bmb_fence();
