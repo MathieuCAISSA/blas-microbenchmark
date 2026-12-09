@@ -2,9 +2,9 @@
 # doc/dev/known-bugs.md and the code agree (#384): every upstream bug
 # src/c/test_helper.sh and src/c/common/bmb_build.c cite (by its full
 # reference, OpenMathLib/OpenBLAS#6214) has a row, and every row not
-# marked "no longer" in "Declared in" is cited there. On a copy, a bug
-# cited in the code alone, a row cited nowhere, and a row listed twice
-# each fail it.
+# marked "no longer" or "not declared" in "Declared in" is cited there.
+# On a copy, a bug cited in the code alone, a row cited nowhere, and a row
+# listed twice each fail it.
 set -e
 
 top=${srcdir:-.}
@@ -20,7 +20,7 @@ check() {
     awk -F'|' '/^\| [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+ \|/ {
         ref = $2; gsub(/ /, "", ref)
         declared = $8
-        print ref, (declared ~ /^ *no longer/ ? "gone" : "declared")
+        print ref, (declared ~ /^ *(no longer|not declared)/ ? "gone" : "declared")
     }' "$1/doc/dev/known-bugs.md" >"$T/rows"
     cut -d' ' -f1 "$T/rows" | sort | uniq -d | sed 's/^/listed twice: /'
     grep -ohE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+' "$1/src/c/test_helper.sh" \
@@ -61,10 +61,11 @@ echo "| Example/Lib#2 | Lib | x | all | open | no | \`bmb_known_wrong\` | today 
 check "$T/c" | grep -q 'cited nowhere in the code: Example/Lib#2' || fail "a row cited nowhere passed"
 copy
 echo "| Example/Lib#3 | Lib | x | old | 1.0 | no | no longer (from 1.0) | today |" >>"$T/c/doc/dev/known-bugs.md"
-test -z "$(check "$T/c")" || fail "a row marked no longer was required in the code: $(check "$T/c")"
+echo "| Example/Lib#4 | Lib | x | all | open | no | not declared: a path | today |" >>"$T/c/doc/dev/known-bugs.md"
+test -z "$(check "$T/c")" || fail "a row marked no longer or not declared was required in the code: $(check "$T/c")"
 grep '^| kokkos/kokkos-kernels#3432 |' "$top/doc/dev/known-bugs.md" >>"$T/c/doc/dev/known-bugs.md"
 check "$T/c" | grep -q 'listed twice: kokkos/kokkos-kernels#3432' || fail "a row listed twice passed"
-echo "ok   a bug without a row, a row cited nowhere and a row listed twice are each caught; a row no longer declared is not required"
+echo "ok   a bug without a row, a row cited nowhere and a row listed twice are each caught; a row no longer or not declared is not required"
 
 rm -rf "$T"
 echo "all checks passed"
