@@ -33,6 +33,10 @@ releases with the same major version can be compared and read by the same
   some calls back (zher with a row-major matrix). `bmb_report` keeps the
   paths apart, as series and as histories, named after them.
 
+- Spack: `blas-microbenchmark +kokkos` builds the benchmarks against
+  Kokkos Kernels 5.x (#372), its own kernels or its TPL as Kokkos
+  Kernels' spec says (`^kokkos-kernels +openmp +blas`); ReFrame's
+  `blas_backend=kokkos-kernels` builds against one a site provides.
 - A guide to Kokkos Kernels on the site (#381): what is measured, its
   own kernels or the BLAS its TPL hands the calls to, how to build each,
   and how to compare them with the library alone.

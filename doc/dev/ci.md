@@ -56,6 +56,27 @@ Linux arm64 hosted runner for public repos — both those backends are
 aarch64-only). Keep it green — a routine that only works "on my machine"
 isn't done.
 
+The `kokkos-kernels` job (#371) builds Kokkos and Kokkos Kernels 5.x
+itself, Ubuntu's being too old (Kokkos 3.7, Kokkos Kernels only inside
+Trilinos 13.2): `.github/scripts/install-kokkos-kernels.sh` fetches the
+release tarballs, checks them against the SHA-256s it pins with the
+version, and builds the BLAS component with CMake and Ninja. Its three
+legs are three things measured: `native`, OpenMP and no TPL, Kokkos
+Kernels' own kernels; `tpl-blas`, OpenMP with its TPL on Ubuntu's
+OpenBLAS (#370), which has the LAPACK `crot_` and `zrot_` its complex rot
+calls; and `serial`, Serial only, one thread. Each build is cached
+(`~/kokkos`), keyed on the variant and the script's hash, so a new
+version or option rebuilds it and nothing else does; the `coverage`
+job's `kokkos-kernels` leg and CodeQL restore the `native` one, which is
+why the job runs on `ubuntu-latest` as they do. Each leg checks that
+`configure` found Kokkos Kernels with one thread exactly where Kokkos has
+no OpenMP (`BMB_ONE_THREAD`), and that `--version` names the execution
+space and the TPL it was built with, then runs `make check` and the
+verification sweep, at one thread on `serial`. The job always runs, and
+skips its steps on a documentation-only pull request (`BUILD`): a matrix
+job skipped as a whole reports one check, `kokkos-kernels`, and never
+its legs, which are required (#400).
+
 The `ilp64` job builds against Ubuntu's 64-bit-integer OpenBLAS
 (`libopenblas64-pthread-dev`, whose `cblas.h` includes an
 `openblas64_config.h` the package lacks, linked in by the job) with
@@ -123,8 +144,8 @@ the BLAS the library lacks (#171), which skips; see [packaging](packaging.md#in-
 The site is published by its own workflow, `pages.yml` (see [The
 site](documentation.md#the-site)), not by `ci.yml`.
 
-The ten jobs that test a library (`openblas`, `blis`, `aocl`, `netlib`,
-`nvpl`, `armpl`, `flexiblas`, `mkl`, `sanitizers`, `ilp64`) also run `.github/scripts/verify-sweep.sh` ("Verified at
+The eleven jobs that test a library (`openblas`, `blis`, `aocl`, `netlib`,
+`nvpl`, `armpl`, `flexiblas`, `mkl`, `kokkos-kernels`, `sanitizers`, `ilp64`) also run `.github/scripts/verify-sweep.sh` ("Verified at
 real sizes"): every benchmark, as many as `routines.txt` lists (#281), checked at sizes a user measures — a
 few MB per operand — with non-square shapes, 1, 2 and 4 threads and both
 storage orders, on
@@ -150,8 +171,9 @@ The `coverage` job builds at `-O0` with `--coverage`, runs `make check`,
 and reports with `gcovr` which lines and branches of the C code the tests
 reached, the tests' own files left out (`test_*`, and the fuzz targets'
 `fuzz_*`). It does so once per backend Ubuntu packages, OpenBLAS, Netlib
-and BLIS, and once with oneMKL, the only one with a bf16 GEMM, which
-`sbgemm` needs (#355): code that only runs under one of them (a library
+and BLIS, once with oneMKL, the only one with a bf16 GEMM, which
+`sbgemm` needs (#355), and once with Kokkos Kernels' own kernels, whose
+CBLAS layer is C++ (`CXXFLAGS` with `--coverage`, #371): code that only runs under one of them (a library
 with no version string, a single-threaded one, Netlib's CBLAS layer, an
 extension the others lack) counts where it runs, and lines inside another backend's `#if` are not compiled,
 so not counted (#132). Inline functions from headers that are not the
@@ -284,7 +306,9 @@ test takes:
   ...`); a file that is sourced says its shell (`# shellcheck shell=sh`).
   Locally: `git ls-files -z '*.sh' | xargs -0 shellcheck -S warning`
   (`apt install shellcheck`, or `pip install shellcheck-py`).
-- CodeQL (`codeql.yml`, its own workflow) builds the code and runs
+- CodeQL (`codeql.yml`, its own workflow) builds the code, twice: on
+  OpenBLAS, and on Kokkos Kernels for its C++ layer (#371), from the
+  `kokkos-kernels` job's cached build. It runs
   GitHub's security and quality queries, which follow data across
   functions. It runs on every pull request and push to `main`, and
   weekly, since the queries change on their own. Its findings go to the

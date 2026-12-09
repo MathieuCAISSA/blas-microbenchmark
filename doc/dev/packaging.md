@@ -40,6 +40,14 @@ What `package.py` does:
   is refused at concretization, with that list: `configure` has no
   backend for it. A backend added to `configure.ac` goes into
   `BACKENDS` too.
+- **Kokkos Kernels** (#372) provides no `blas`, so it is a variant:
+  `+kokkos` drops the `blas` dependency for `kokkos-kernels@5: +shared`,
+  and passes `--with-blas-backend=kokkos-kernels` with its prefix and
+  Kokkos's (`KokkosKernels_ROOT`, `Kokkos_ROOT`). Kokkos must run on the
+  host, `+openmp` or `+serial`; `+cuda` and `+rocm` are refused (the GPU is
+  #84). Its own kernels or a TPL is Kokkos Kernels' spec
+  (`^kokkos-kernels +blas ^openblas`), and each result says which ran
+  (#370). `+kokkos` before 1.12.0 is refused, "new in 1.12.0".
 - **Paths.** It passes the provider's library directory, and the
   directory holding its `cblas.h`, which several providers install in a
   subdirectory (`include/blis`, `include/flexiblas`), as
@@ -60,8 +68,8 @@ methods on an installed spec:
 
 | Test | What it checks |
 |---|---|
-| `test_version` | `bmb_dgemm --version` names the version and the backend of the spec |
-| `test_linked_library` | `bmb_dgemm` loads the BLAS of the spec (`ldd`), not another one installed: what a library named differently in Spack and in the distribution would cause |
+| `test_version` | `bmb_dgemm --version` names the version and the backend of the spec, with `+kokkos` the version of Kokkos Kernels |
+| `test_linked_library` | `bmb_dgemm` loads the BLAS of the spec (`ldd`), not another one installed: what a library named differently in Spack and in the distribution would cause; with `+kokkos`, Kokkos's core from its prefix, and Kokkos Kernels' library from its own where it is loaded: a Kokkos Kernels that compiled none of the templates the layer calls (Spack's builds `double` alone) leaves the linker nothing to take from it |
 | `test_benchmarks` | every benchmark, at a tiny size, says its result was verified, but an extension of the BLAS the library lacks (axpby, gemmt, sbgemm, from 1.10.0), which exits 77 saying which call is missing; at least 113 from 1.10.0 |
 | `test_report` | `bmb_report` turns a result file into a page carrying it |
 | `test_bmb_suite` | `bmb_suite` runs two benchmarks of the install into a directory, which `bmb_report` takes; skipped before 1.9.0 |
@@ -221,6 +229,10 @@ OpenBLAS, BLIS and Netlib: `X.Y.Z-<backend>` for each, and `X.Y.Z` and
 `latest` for OpenBLAS (`latest` is the last version tagged, so a patch
 release of an older series would move it back). MKL is not published:
 its image would redistribute Intel's libraries, under Intel's licence.
+Nor is Kokkos Kernels built at all (#372): no distribution packages a
+Kokkos Kernels 5, so the image would build Kokkos and Kokkos Kernels
+itself, for a few routines; Spack, ReFrame on a site's install, or a
+build from the tarball do it instead.
 
 - **Attested** like the tarball (`actions/attest`), the attestation
   pushed to the registry beside the image; `gh attestation verify

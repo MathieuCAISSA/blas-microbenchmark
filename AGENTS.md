@@ -217,7 +217,7 @@ groff or `man`, `test_man_html.sh` without mandoc, `test_editorconfig.sh`
 and `test_doc_links.sh` outside a git checkout, `test_actions_pinned.sh`
 without `.github/`, `test_spack_repo_index.sh` without the index, `test_configure_paths.sh` in a source tree configured
 in place, `test_bmb_alloc_failures.sh` under AddressSanitizer (the
-`sanitizers` job), `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it, and, under a backend with only some of the routines (Kokkos Kernels, #367), each routine it lacks and the tests of the harness that need one (`bmb_needs`); `test_netlib_cblas` is only built for Netlib, `test_kokkos_cblas` for Kokkos Kernels. Every
+`sanitizers` job), `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it, and, under a backend with only some of the routines (Kokkos Kernels, #367), each routine it lacks and the tests of the harness that need one (`bmb_needs`), and, where it runs on one thread (a Kokkos without OpenMP, `BMB_ONE_THREAD`), `test_bmb_report_render.sh`, whose thread scaling needs two; `test_netlib_cblas` is only built for Netlib, `test_kokkos_cblas` for Kokkos Kernels. Every
 other test runs anywhere. The mandoc lint is left out, with a
 note in the log, where mandoc is not installed. `BMB_MAN_STRICT=1` turns
 each of those into a failure — the `man` CI job sets it.

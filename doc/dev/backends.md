@@ -13,7 +13,7 @@ How each BLAS library is found, linked and named. Start at
 | ArmPL | `--with-blas-backend=armpl` | CI, `armpl` job (`ubuntu-24.04-arm`) |
 | FlexiBLAS | `--with-blas-backend=flexiblas` | CI, `flexiblas` job (Fedora container), under OpenBLAS, BLIS and Netlib |
 | Intel MKL | `--with-blas-backend=mkl` | CI, `mkl` job (oneAPI from Intel's apt repository) |
-| Kokkos Kernels (on the CPU) | `--with-blas-backend=kokkos-kernels` | built from Kokkos's release tarballs; its CI job is #371 |
+| Kokkos Kernels (on the CPU) | `--with-blas-backend=kokkos-kernels` | CI, `kokkos-kernels` job (built from Kokkos's release tarballs; native, TPL on OpenBLAS, Serial) |
 | GPU libraries (cuBLAS, rocBLAS, MAGMA, …) | — | Planned for 2.0 (#87) |
 
 `--enable-ilp64` (#172) builds against the library's 64-bit integer
