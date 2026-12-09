@@ -33,9 +33,11 @@ files operands were read from (`run.inputs`, each with its SHA-256, and
 each result's `set`) and
 padding; the integers the library takes (`blas_int_bits`, 64 in an ILP64
 build); a GEMM's input and accumulation types where they are not its
-output's (`types`: sbgemm's bf16 into fp32); and `run.star` for a run of
-single-thread instances, one a core, whose rates are their sum. Use them
-to say what was measured.
+output's (`types`: sbgemm's bf16 into fp32); `run.star` for a run of
+single-thread instances, one a core, whose rates are their sum; and, for
+Kokkos Kernels, the path its calls took (`path`, `# path:`): `native`,
+its own kernels, or `via` the library its TPL hands them to, which is
+that library measured again. Use them to say what was measured.
 
 ## Comparing two results
 
@@ -51,7 +53,10 @@ Not comparable without saying so:
 - different sizes or thread counts;
 - a `--star` run (independent instances, rates summed) against threads
   splitting one call, at the same count;
-- sbgemm (bf16 inputs) against sgemm: other units, another accuracy.
+- sbgemm (bf16 inputs) against sgemm: other units, another accuracy;
+- two Kokkos Kernels results of different `path`: its own kernels and
+  the library behind its TPL are different code, even from one build
+  (`BMB_KOKKOS_NATIVE=1` forces the former).
 
 A label (`-l`) names a condition the result does not record by itself.
 

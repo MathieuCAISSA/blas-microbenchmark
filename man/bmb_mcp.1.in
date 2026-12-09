@@ -155,6 +155,15 @@ allocating anything.
 The largest point's operands fit within the memory limit.
 .IP \(bu
 No thread count is above the number of CPUs the process may use.
+.PP
+The benchmarks run with the server's environment, which the client
+cannot change: the thread\-count variables, and
+.B BMB_KOKKOS_NATIVE
+(blas\-microbenchmark(1)), are set where the server is started.
+A result of Kokkos Kernels gives the path its calls took
+.RB ( path ,
+"native" or "via" the library of its TPL), as the results the tools
+return do.
 .IP \(bu
 Every path, and every name given, is inside the results directory, and
 a result already there is not overwritten.

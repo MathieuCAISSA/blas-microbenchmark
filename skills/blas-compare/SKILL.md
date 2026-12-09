@@ -17,7 +17,12 @@ blas-microbenchmark is built against one library at a time. Either:
 - one install (or build tree) a library, e.g. from Spack:
   `spack install blas-microbenchmark ^openblas`, `... ^blis`;
 - or one build against FlexiBLAS, which loads the library `FLEXIBLAS`
-  names (`flexiblas list` gives them).
+  names (`flexiblas list` gives them);
+- or, for Kokkos Kernels built with a TPL, one build measures both its
+  own kernels (`BMB_KOKKOS_NATIVE=1`) and the library behind it (unset);
+  each result says which (`path`). Compare them with that library alone,
+  built as above:
+  https://mathieucaissa.github.io/blas-microbenchmark/kokkos.html.
 
 ## 2. Run the same suite for each
 
@@ -61,4 +66,5 @@ difference against their spread: a hollow point is within the noise.
 - Results from different machines, or measured under a different
   frequency setting, are not a comparison of libraries.
 - Name the libraries by their version and the kernels they chose
-  (`--version`), not only by name.
+  (`--version`), not only by name; for Kokkos Kernels, by the `path` each
+  result records too.
