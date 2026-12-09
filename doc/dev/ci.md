@@ -339,6 +339,8 @@ test takes:
   the same for the seed files `fuzz_bmb_options` replays; the
   `-o` file created under the user's umask (won't fix); the exact
   comparison of exactly representable values in `test_bmb_verify.c`;
+  `bmb_kk::gemm`'s `alpha == 0`, BLAS's rule that A and B are then not
+  referenced, as `KokkosBlas::gemm` tests it (#380);
   the length of `bmb_options_parse()` without comments (the code style
   is comments for *why* only).
 
