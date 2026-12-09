@@ -62,8 +62,11 @@ jobs:
           mkdir -p build-kokkos
           cd build-kokkos
           ../configure --with-blas-backend=kokkos-kernels KokkosKernels_ROOT="$HOME/kokkos" Kokkos_ROOT="$HOME/kokkos"
-          make -j"$(nproc)"
-          make -j"$(nproc)" check TESTS=
+          # Only what this backend alone compiles, src/c/kokkos: the rest,
+          # built a second time with other macros, would put two copies of
+          # each function in the database, one without callers (#393).
+          make -C src/c/common -j"$(nproc)" ../kokkos/bmb_kokkos_cblas.o ../kokkos/bmb_kokkos_missing.o \
+            ../kokkos/test_kokkos_cblas.o
 
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
