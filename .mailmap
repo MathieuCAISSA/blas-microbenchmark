@@ -1,0 +1,6 @@
+# One author under the name CITATION.cff gives, whatever address a commit
+# was made with (#396): git shortlog and git log --use-mailmap read it.
+Mathieu Caissa <mathieu.caissa@asplus.fr> m.caissa <mathieu.caissa@eolen.com>
+Mathieu Caissa <mathieu.caissa@asplus.fr> m.caissa <mathieu.caissa@asplus.fr>
+Mathieu Caissa <mathieu.caissa@asplus.fr> MathieuCAISSA <43450122+MathieuCAISSA@users.noreply.github.com>
+Mathieu Caissa <mathieu.caissa@asplus.fr> MathieuCAISSA <mathieu.caissa@asplus.fr>
