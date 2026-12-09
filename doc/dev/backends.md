@@ -349,7 +349,8 @@ reference BLAS, and the benchmark sources do not change:
     hands to its TPL, whatever the build: swap and rot, whose TPL is
     declared for views of `HostSpace` where KokkosBlas passes views of the
     execution space, and iamax, declared for an `unsigned long` index
-    where KokkosBlas passes an `int64_t`.
+    where KokkosBlas passes an `int64_t` (kokkos/kokkos-kernels#3435,
+    reported from here).
   - Building Kokkos Kernels with a TPL: `-DKokkosKernels_ENABLE_TPL_BLAS=
     ON -DBLAS_LIBRARIES=openblas -DBLAS_LIBRARY_DIRS=<dir>` (a name, not
     a path). Without a Fortran compiler, `-DF77_BLAS_MANGLE="(name,NAME)
