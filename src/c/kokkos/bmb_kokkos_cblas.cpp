@@ -137,9 +137,9 @@ void bmb_initialize(unsigned int count)
  * wrong elements through a contiguous view, so it is refused loudly. */
 void bmb_unit_increment(int inc, const char *name)
 {
-    if (inc != 1) {
-        std::fprintf(stderr, "%s: an increment of %d; the Kokkos Kernels layer takes 1 only.\n", name, inc);
-        std::abort();
+    if (inc != 1) { /* GCOVR_EXCL_BR_LINE: no benchmark passes another increment */
+        std::fprintf(stderr, "%s: an increment of %d; the Kokkos Kernels layer takes 1 only.\n", name, inc); /* GCOVR_EXCL_LINE: no benchmark passes another increment */
+        std::abort(); /* GCOVR_EXCL_LINE: no benchmark passes another increment */
     }
 }
 
@@ -409,8 +409,8 @@ void bmb_push(const char *name)
 
 void bmb_pop()
 {
-    if (bmb_region_depth == 0) {
-        return;
+    if (bmb_region_depth == 0) { /* GCOVR_EXCL_BR_LINE: a pop without its push; Kokkos pairs them */
+        return; /* GCOVR_EXCL_LINE: a pop without its push; Kokkos pairs them */
     }
     bmb_region_depth--;
     if (bmb_region_depth < bmb_region_most && !bmb_regions[bmb_region_depth].outer) {

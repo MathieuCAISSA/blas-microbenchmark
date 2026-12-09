@@ -173,8 +173,8 @@ void ger(const Space &space, const char trans[], typename AV::const_value_type &
     using YI = Internal<typename YV::const_value_type *, Preferring<YV, L>>;
     using AI = Internal<typename AV::non_const_value_type **, L>;
 
-    if (a.extent(0) == 0 || a.extent(1) == 0) {
-        return;
+    if (a.extent(0) == 0 || a.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     KI::GER<Space, XI, YI, AI, false, KI::ger_eti_spec_avail<Space, XI, YI, AI>::value>::ger(space, trans, alpha,
                                                                                             XI(x), YI(y), AI(a));
@@ -188,8 +188,8 @@ void syr(const Space &space, const char trans[], const char uplo[], typename AV:
     using XI = Internal<typename XV::const_value_type *, Preferring<XV, L>>;
     using AI = Internal<typename AV::non_const_value_type **, L>;
 
-    if (a.extent(0) == 0 || a.extent(1) == 0) {
-        return;
+    if (a.extent(0) == 0 || a.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     KI::SYR<Space, XI, AI, false, KI::syr_eti_spec_avail<Space, XI, AI>::value>::syr(space, trans, uplo, alpha,
                                                                                    XI(x), AI(a));
@@ -204,8 +204,8 @@ void syr2(const Space &space, const char trans[], const char uplo[], typename AV
     using YI = Internal<typename YV::const_value_type *, Preferring<YV, L>>;
     using AI = Internal<typename AV::non_const_value_type **, L>;
 
-    if (a.extent(0) == 0 || a.extent(1) == 0) {
-        return;
+    if (a.extent(0) == 0 || a.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     KI::SYR2<Space, XI, YI, AI, false, KI::syr2_eti_spec_avail<Space, XI, YI, AI>::value>::syr2(
         space, trans, uplo, alpha, XI(x), YI(y), AI(a));
@@ -222,8 +222,8 @@ void gemm(const Space &space, const char transA[], const char transB[], typename
     using BI = Internal<typename BV::const_value_type **, typename BV::array_layout>;
     using CI = Internal<typename CV::non_const_value_type **, typename CV::array_layout>;
 
-    if (c.extent(0) == 0 || c.extent(1) == 0) {
-        return;
+    if (c.extent(0) == 0 || c.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     if (a.extent(1) == 0 || alpha == KokkosKernels::ArithTraits<typename AV::non_const_value_type>::zero()) {
         scal(space, c, beta, c);
@@ -247,8 +247,8 @@ void trmm(const Space &space, const char side[], const char uplo[], const char t
     using AI = Internal<typename AV::const_value_type **, typename AV::array_layout>;
     using BI = Internal<typename BV::non_const_value_type **, typename BV::array_layout>;
 
-    if (a.extent(0) == 0 || a.extent(1) == 0 || b.extent(0) == 0 || b.extent(1) == 0) {
-        return;
+    if (a.extent(0) == 0 || a.extent(1) == 0 || b.extent(0) == 0 || b.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     KI::TRMM<Space, AI, BI, false, KI::trmm_eti_spec_avail<Space, AI, BI>::value>::trmm(space, side, uplo, trans,
                                                                                       diag, alpha, AI(a), BI(b));
@@ -261,8 +261,8 @@ void trsm(const Space &space, const char side[], const char uplo[], const char t
     using AI = Internal<typename AV::const_value_type **, typename AV::array_layout>;
     using BI = Internal<typename BV::non_const_value_type **, typename BV::array_layout>;
 
-    if (a.extent(0) == 0 || a.extent(1) == 0 || b.extent(0) == 0 || b.extent(1) == 0) {
-        return;
+    if (a.extent(0) == 0 || a.extent(1) == 0 || b.extent(0) == 0 || b.extent(1) == 0) { /* GCOVR_EXCL_BR_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
+        return; /* GCOVR_EXCL_LINE: an empty matrix, which no benchmark passes; kept as KokkosBlas has it */
     }
     KI::TRSM<Space, AI, BI, false, KI::trsm_eti_spec_avail<Space, AI, BI>::value>::trsm(space, side, uplo, trans,
                                                                                       diag, alpha, AI(a), BI(b));

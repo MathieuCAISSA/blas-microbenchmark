@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* GCOVR_EXCL_START: never runs, by design: each routine's benchmark exits 77 before any call (bmb_build_missing) */
 static void bmb_kokkos_missing(const char *name)
 {
     fprintf(stderr, "%s: not in this build's Kokkos Kernels layer, and called all the same.\n", name);
@@ -68,3 +69,4 @@ BMB_MISSING(cblas_zsyr2k)
 BMB_MISSING(cblas_zsyrk)
 BMB_MISSING(cblas_ztrmv)
 BMB_MISSING(cblas_ztrsv)
+/* GCOVR_EXCL_STOP */

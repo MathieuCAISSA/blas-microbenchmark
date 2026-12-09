@@ -122,12 +122,31 @@ int main(void)
         check(same(z[0], 2.0) && same(z[1], 2.0), "zscal: a complex alpha on 8 bytes, read whole");
     }
 
+    /* gemm's two cases KokkosBlas::gemm takes apart, and so does its own
+     * kernel forced (bmb_kk::gemm, #380; the coverage job runs this under
+     * BMB_KOKKOS_NATIVE=1 too): alpha 0 scales C by beta, A and B not
+     * read; one column of B and C is a GEMV. Row-major, 3 x 3 times 3 x 1. */
+    {
+        const double a[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9}, b[3] = {1, -1, 2};
+        double c[3] = {1, 2, 3}, c1[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+
+        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 3, 1, 3, 2.0, a, 3, b, 1, 0.0, c, 1);
+        check(same(c[0], 2 * (1 - 2 + 6)) && same(c[1], 2 * (4 - 5 + 12)) && same(c[2], 2 * (7 - 8 + 18)),
+              "dgemm, one column: alpha A b, as a GEMV gives it");
+        cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, 3, 3, 3, 0.0, a, 3, a, 3, 3.0, c1, 3);
+        check(same(c1[0], 3.0) && same(c1[4], 15.0) && same(c1[8], 27.0), "dgemm, alpha 0: C scaled by beta alone");
+    }
+
     /* The path a call takes (#370), watched. Without a TPL, the kernel;
      * with one, the TPL, but for zher with a row-major matrix, which
      * BLAS's zher cannot take and the TPL hands back to the kernel: the
      * innermost region, not the outer one, says what ran. */
     {
-        const unsigned int tpl = bmb_kokkos_tpl() != NULL ? BMB_KOKKOS_TPL : BMB_KOKKOS_NATIVE;
+        /* BMB_KOKKOS_NATIVE=1 (#380): the kernel, TPL or not. */
+        const char *native = getenv("BMB_KOKKOS_NATIVE");
+        const unsigned int tpl = bmb_kokkos_tpl() != NULL && (native == NULL || strcmp(native, "1") != 0)
+                                     ? BMB_KOKKOS_TPL
+                                     : BMB_KOKKOS_NATIVE;
         double a[2 * 2 * 2] = {0};
         const double z[2 * 2] = {1, 0, 1, 0};
 
