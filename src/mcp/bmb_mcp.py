@@ -358,11 +358,15 @@ class Server:
         out = {'file': os.path.relpath(path, self.results), 'routine': r['routine'],
                'backend': r.get('backend'), 'blas': r.get('blas'),
                'label': r.get('label'), 'verified': r.get('verified') is True,
+               # Kokkos Kernels' own kernels or its TPL's library (#370):
+               # two results of one build that measured different code.
+               'path': r.get('path'),
                'arguments': (r.get('run') or {}).get('arguments'),
                'fill': (r.get('run') or {}).get('fill'),
                'rows': rows, 'warnings': warnings or []}
-        lines = ['%s, %s%s, %s, in %s' % (
-            r['routine'], r.get('backend'), ' (%s)' % r['label'] if r.get('label') else '',
+        lines = ['%s, %s%s%s, %s, in %s' % (
+            r['routine'], r.get('backend'), ', %s' % r['path'] if r.get('path') else '',
+            ' (%s)' % r['label'] if r.get('label') else '',
             'verified' if out['verified'] else 'NOT verified', out['file'])]
         for row in rows:
             size = ' x '.join(str(row[k]) for k in ('dim1', 'dim2', 'dim3') if k in row)
@@ -421,14 +425,14 @@ class Server:
             best = max(([row.get('gflops') or 0, row.get('gbytes_per_s') or 0] for row in r['rows']),
                        default=[0, 0])
             brief.append({'file': r['file'], 'routine': r['routine'], 'backend': r['backend'],
-                          'verified': r['verified'], 'points': len(r['rows']),
+                          'path': r['path'], 'verified': r['verified'], 'points': len(r['rows']),
                           'best_gflops': best[0] or None, 'best_gbytes_per_s': best[1] or None})
         out = {'directory': os.path.relpath(directory, self.results), 'results': brief,
                'failed': status != 0, 'said': said}
         text = ['%d results in %s%s' % (len(brief), out['directory'],
                                        ', some benchmarks failed' if status else '')]
-        text += ['  %s (%s): %d points, best %s' % (
-            b['file'], b['backend'], b['points'],
+        text += ['  %s (%s%s): %d points, best %s' % (
+            b['file'], b['backend'], ', %s' % b['path'] if b['path'] else '', b['points'],
             '%g GFLOP/s' % b['best_gflops'] if b['best_gflops'] else '%g GB/s' % (b['best_gbytes_per_s'] or 0))
             for b in brief]
         if status:
@@ -505,12 +509,12 @@ class Server:
         lists = {'type': 'array', 'items': {'type': 'string'}}
         return [
             {'name': 'list_routines',
-             'description': 'The routines this suite measures: each one\'s level, precision, family, and what its size options are.',
+             'description': 'The routines this suite measures: each one\'s level, precision, family, and what its size options are. A backend may lack some (Kokkos Kernels): their runs are skipped, saying so.',
              'inputSchema': obj({'level': {'type': 'array', 'items': {'type': 'integer', 'enum': [1, 2, 3]}},
                                  'precision': {'type': 'array', 'items': {'type': 'string', 'enum': list(PRECISIONS)}},
                                  'family': {'type': 'string', 'description': 'e.g. gemm'}}, [])},
             {'name': 'describe_machine',
-             'description': 'The BLAS library and its version, the kernels it chose, the CPU, caches, frequency and OS, the CPUs and memory a run may use.',
+             'description': 'The BLAS library and its version, the kernels it chose (Kokkos Kernels: its execution space), the CPU, caches, frequency and OS, the CPUs and memory a run may use.',
              'inputSchema': obj({}, [])},
             {'name': 'run_benchmark',
              'description': 'Run one routine\'s benchmark, verified, into a JSON result in the results directory, and return a row a point: time, median, IQR, GFLOP/s, GB/s, and the warnings. Refused before it runs if it needs more memory, threads or time than allowed.',

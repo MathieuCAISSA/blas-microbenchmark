@@ -133,6 +133,12 @@ ddot = result(6).get('structuredContent', {})
 check(result(6).get('isError') is False and ddot.get('verified') is True, 'run_benchmark ddot: %s' % text(6))
 check([r.get('dim1') for r in ddot.get('rows', [])] == [64, 128, 256], 'run_benchmark ddot: a row a size')
 check(os.path.isfile(os.path.join(T, 'results', ddot.get('file', ''))), 'run_benchmark ddot: no result file')
+# The path its calls took (#370), where the backend has one (Kokkos
+# Kernels), as the result file has it; none elsewhere.
+with open(os.path.join(T, 'results', ddot.get('file', ''))) as f:
+    path = json.load(f).get('path')
+check(ddot.get('path') == path, 'run_benchmark ddot: path %r, the file %r' % (ddot.get('path'), path))
+check(path is None or path in text(6), 'run_benchmark ddot: its path not in the text: %s' % text(6))
 gemm = result(7).get('structuredContent', {})
 check(gemm.get('arguments', {}).get('trans') == 'NT', 'run_benchmark dgemm: not run with trans NT: %s' % text(7))
 check(result(8).get('structuredContent', {}).get('rows') == gemm.get('rows'), 'read_result: not the run\'s rows')

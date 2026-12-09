@@ -60,5 +60,8 @@ how it was measured.
   (and GFLOP/s) for levels 1 and 2; copy, swap and `i?amax` have GB/s only.
 - Give the IQR: above a few percent, something else was running. Repeat
   the run into another file before drawing conclusions.
-- Repeat the warnings the benchmark gave, and the library and machine.
+- Repeat the warnings the benchmark gave, and the library and machine;
+  with Kokkos Kernels, the path its calls took (the `# path:` line after
+  the table). A routine it lacks exits 77, saying so: say it was not
+  measured.
 - For a page of charts, `bmb_report results > report.html` (`make_report`).
