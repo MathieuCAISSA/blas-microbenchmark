@@ -69,6 +69,10 @@ changes.
   `man/test_man_skills.sh`, `tests/test_plugin.sh`).
 - [ ] `.claude-plugin/plugin.json`'s description still says what the
   plugin does.
+- [ ] Does anything the milestone added call for a new MCP tool or a
+  new skill, for users (`skills/`) or for the maintainer
+  (`.claude/skills/`)? Say which, or why not (1.12.0 added two
+  maintainer skills, #408 and #409, from what its known bugs took).
 
 ## Linters, coverage and code scanning
 
@@ -101,7 +105,7 @@ changes.
 ## Known bugs and skips
 
 - [ ] Each row of [known bugs](known-bugs.md) against the library's
-  latest release: is the upstream issue closed, and in which release is
+  latest release (the `known-bugs-check` skill does the reading): is the upstream issue closed, and in which release is
   the fix? That release tested (`--verify` on the routine, `make check`
   with it as the backend); the bound added to the code and the row; a
   bound no CI job reaches any more dropped, its row "no longer"; "Last

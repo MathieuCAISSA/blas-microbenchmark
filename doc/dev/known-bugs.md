@@ -16,8 +16,9 @@ is declared where it is met:
   77), and its message names the upstream issue.
 
 A bug nobody has reported upstream is reported first (the text is shown
-to the maintainer and posted on their go), and does not go in the list
-to make CI green. A bug is declared for the versions it has, up to the
+to the maintainer and posted on their go; the `upstream-report` skill,
+`.claude/skills/`, holds the steps), and does not go in the list to make
+CI green. A bug is declared for the versions it has, up to the
 release with the fix once that release is out and tested; until then,
 "fixed for" names the release the fix is merged for.
 
@@ -39,7 +40,8 @@ check` with the library as the backend), and the bound goes in the code
 and in "Affected". When no CI job meets an affected version any more,
 the declaration goes, and its row says "no longer" and from when. Each
 milestone checks every row against the libraries' latest releases
-(#382), and writes the date and the release in "Last checked".
+(#382), and writes the date and the release in "Last checked"; the
+`known-bugs-check` skill does the reading and proposes the changes.
 
 | Upstream | Library | What is wrong | Affected | Fixed in | Reported from here | Declared in | Last checked |
 |---|---|---|---|---|---|---|---|
