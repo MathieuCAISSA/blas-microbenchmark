@@ -12,7 +12,7 @@
 <tr><td>Arm ArmPL (aarch64)</td><td><code>armpl</code></td><td><code>^armpl-gcc</code></td><td><code>OMP_NUM_THREADS</code></td></tr>
 <tr><td>Netlib reference BLAS</td><td><code>netlib</code></td><td><code>^netlib-lapack</code></td><td>none: single-threaded</td></tr>
 <tr><td>FlexiBLAS</td><td><code>flexiblas</code></td><td><code>^flexiblas</code></td><td>those of the library it loaded</td></tr>
-<tr><td>Kokkos Kernels (CPU, some routines)</td><td><code>kokkos-kernels</code></td><td>—</td><td><code>KOKKOS_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
+<tr><td>Kokkos Kernels (CPU, some routines)</td><td><code>kokkos-kernels</code></td><td><code>+kokkos</code></td><td><code>KOKKOS_NUM_THREADS</code>, <code>OMP_NUM_THREADS</code></td></tr>
 </table>
 <p>Whatever the library, <code>-t</code> sets the thread count through its own interface, and wins over these variables. Each result records the library, and its own version string where it has one (<code>openblas (OpenBLAS 0.3.26 …)</code>, <code>aocl (AOCL-BLAS 5.3.2 Build …)</code>).</p>
 

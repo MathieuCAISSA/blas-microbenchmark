@@ -274,7 +274,7 @@ Chosen when building, and each one built and tested in CI:
 | ArmPL *(aarch64)* | `--with-blas-backend=armpl` | `^armpl-gcc` |
 | Netlib reference | `--with-blas-backend=netlib` | `^netlib-lapack` |
 | FlexiBLAS | `--with-blas-backend=flexiblas` | `^flexiblas` |
-| Kokkos Kernels *(CPU, some routines)* | `--with-blas-backend=kokkos-kernels` | — |
+| Kokkos Kernels *(CPU, some routines)* | `--with-blas-backend=kokkos-kernels` | `+kokkos` |
 
 With FlexiBLAS, one build measures every library it can load
 (`FLEXIBLAS=BLIS-OPENMP bmb_dgemm …`), each its own series in the report.

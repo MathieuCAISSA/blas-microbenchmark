@@ -11,7 +11,8 @@
 #   tarball from GitHub and checks its sha256 against the recipe.
 #
 # BLAS is a provider (openblas, blis, amdblis, netlib-lapack, flexiblas,
-# intel-oneapi-mkl). spack must be on PATH, with this repository's package
+# intel-oneapi-mkl), or kokkos-kernels: the +kokkos variant on Kokkos
+# Kernels' own kernels, on OpenMP (#372). spack must be on PATH, with this repository's package
 # repository added. The CI job installs a distribution's BLAS too where it
 # can: the package's test_linked_library then fails if the benchmarks
 # load that one instead of the one Spack built (#58).
@@ -26,10 +27,19 @@ jobs=$(nproc 2>/dev/null || echo 2)
 release=$(spack versions --safe blas-microbenchmark | awk '$1 != "main" { print $1; exit }')
 test -n "$release" || { echo "FAIL: no released version in the recipe"; exit 1; }
 
+# spec VERSION: the spec of blas-microbenchmark at VERSION against BLAS.
+spec() {
+    case $blas in
+        kokkos-kernels) echo "blas-microbenchmark@=$1 +kokkos ^kokkos-kernels +openmp ^kokkos +openmp" ;;
+        *) echo "blas-microbenchmark@=$1 ^[virtuals=blas] $blas" ;;
+    esac
+}
+
 echo "::group::this commit ($version) ^$blas"
 rm -rf "$env"
 spack env create -d "$env"
-spack -e "$env" add "blas-microbenchmark@=$version ^[virtuals=blas] $blas"
+# shellcheck disable=SC2046 # the spec, word by word
+spack -e "$env" add $(spec "$version")
 spack -e "$env" develop --no-clone --path "$src" "blas-microbenchmark@=$version"
 spack -e "$env" install -j "$jobs" --fail-fast
 # spack test run exits non-zero when a test fails; the details are in
@@ -40,18 +50,21 @@ spack -e "$env" test run --alias "dev-$blas" blas-microbenchmark \
 echo "::endgroup::"
 
 echo "::group::the release, $release ^$blas"
-# A provider newer than the release (MKL and AOCL-BLAS, new in 1.5.0) is
-# refused by the recipe's own conflict, which says so; any other failure
-# to concretize is one.
-if ! spack spec -I "blas-microbenchmark@=$release ^[virtuals=blas] $blas" >"$env.spec" 2>&1; then
+# A backend newer than the release (MKL and AOCL-BLAS, new in 1.5.0,
+# Kokkos Kernels in 1.12.0) is refused by the recipe's own conflict, which
+# says so; any other failure to concretize is one.
+# shellcheck disable=SC2046 # the spec, word by word
+if ! spack spec -I $(spec "$release") >"$env.spec" 2>&1; then
     cat "$env.spec"
     grep -q "is new in" "$env.spec" || exit 1
     echo "::endgroup::"
     echo "ok   blas-microbenchmark ^$blas: this commit builds with Spack and passes spack test; $release has no backend for it"
     exit 0
 fi
-spack install -j "$jobs" --fail-fast "blas-microbenchmark@=$release ^[virtuals=blas] $blas"
-spack test run --alias "release-$blas" "blas-microbenchmark@=$release ^[virtuals=blas] $blas" \
+# shellcheck disable=SC2046 # the spec, word by word
+spack install -j "$jobs" --fail-fast $(spec "$release")
+# shellcheck disable=SC2046 # the spec, word by word
+spack test run --alias "release-$blas" $(spec "$release") \
     || { spack test results -l "release-$blas"; exit 1; }
 echo "::endgroup::"
 
