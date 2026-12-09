@@ -41,6 +41,13 @@ so: creating a milestone is the maintainer's decision.
    <the section's items, as they are in the file>
    ```
 
+   The file's relative links do not resolve from an issue, which GitHub
+   reads against the issue's URL: rewrite each one to
+   `https://github.com/MathieuCAISSA/blas-microbenchmark/blob/main/<path>`,
+   the path resolved from `doc/dev/` (`known-bugs.md` is
+   `doc/dev/known-bugs.md`, `../../AGENTS.md` the top's `AGENTS.md`).
+   Links starting with `http` or `#` stay as they are.
+
    Write the body to a temporary file and pass it with `--body-file`, so
    that backquotes and `$` reach GitHub as written. Add the `documentation`
    label to the documentation and Markdown sections.
