@@ -585,7 +585,11 @@ jobs:
   # on the script that makes it.
   kokkos-kernels:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    # Always run: a matrix job skipped as a whole reports one check,
+    # "kokkos-kernels", and never its legs, which are required (#400). On a
+    # documentation-only pull request its steps are skipped instead, and
+    # each leg passes.
+    if: ${{ !cancelled() }}
     # The coverage job's image too: its kokkos-kernels leg restores the
     # native build this job caches.
     runs-on: ubuntu-latest
@@ -595,29 +599,35 @@ jobs:
         variant: [native, tpl-blas, serial]
     env:
       VARIANT: ${{ matrix.variant }}
+      BUILD: ${{ needs.changes.outputs.docs_only != 'true' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.BUILD == 'true'
 
       - name: Install build dependencies
+        if: env.BUILD == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool pkg-config cmake ninja-build libopenblas-dev
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.BUILD == 'true'
         id: kokkos-cache
         with:
           path: ~/kokkos
           key: kokkos-kernels-${{ matrix.variant }}-${{ runner.os }}-${{ hashFiles('.github/scripts/install-kokkos-kernels.sh') }}
 
       - name: Build Kokkos and Kokkos Kernels
-        if: steps.kokkos-cache.outputs.cache-hit != 'true'
+        if: env.BUILD == 'true' && steps.kokkos-cache.outputs.cache-hit != 'true'
         run: .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" "$VARIANT"
 
       - name: autoreconf
+        if: env.BUILD == 'true'
         run: autoreconf -fi
 
       - name: configure
+        if: env.BUILD == 'true'
         run: |
           mkdir -p build
           cd build
@@ -628,6 +638,7 @@ jobs:
       # Kokkos has no OpenMP. A probe that missed OpenMP would run every
       # leg on one thread, CI green.
       - name: Kokkos Kernels found, its execution space as built
+        if: env.BUILD == 'true'
         run: |
           grep -q '^#define BMB_BACKEND_KOKKOS_KERNELS 1$' build/config.h
           if [ "$VARIANT" = serial ]; then
@@ -638,11 +649,13 @@ jobs:
           fi
 
       - name: make
+        if: env.BUILD == 'true'
         run: make -C build -j"$(nproc)"
 
       # The version names the execution space and the TPL with its library
       # (#370): each leg is the build it says it is.
       - name: Provenance
+        if: env.BUILD == 'true'
         run: |
           build/src/c/level1/double/bmb_ddot --version | tee version.txt
           case $VARIANT in
@@ -653,15 +666,17 @@ jobs:
           grep -qF "$want" version.txt
 
       - name: make check
+        if: env.BUILD == 'true'
         run: make -C build check
 
       # --verify at the sizes and thread counts a user measures: make check
       # only uses tiny ones.
       - name: Verified at real sizes
+        if: env.BUILD == 'true'
         run: .github/scripts/verify-sweep.sh build
 
       - name: Upload test logs
-        if: always()
+        if: always() && env.BUILD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-logs-kokkos-kernels-${{ matrix.variant }}

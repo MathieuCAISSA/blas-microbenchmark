@@ -72,7 +72,10 @@ why the job runs on `ubuntu-latest` as they do. Each leg checks that
 `configure` found Kokkos Kernels with one thread exactly where Kokkos has
 no OpenMP (`BMB_ONE_THREAD`), and that `--version` names the execution
 space and the TPL it was built with, then runs `make check` and the
-verification sweep, at one thread on `serial`.
+verification sweep, at one thread on `serial`. The job always runs, and
+skips its steps on a documentation-only pull request (`BUILD`): a matrix
+job skipped as a whole reports one check, `kokkos-kernels`, and never
+its legs, which are required (#400).
 
 The `ilp64` job builds against Ubuntu's 64-bit-integer OpenBLAS
 (`libopenblas64-pthread-dev`, whose `cblas.h` includes an
