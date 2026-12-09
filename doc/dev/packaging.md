@@ -84,7 +84,10 @@ page, another version.
 
 The `spack` job of `ci.yml` runs `.github/scripts/spack-check.sh BLAS SRC` for
 OpenBLAS, BLIS, AOCL-BLAS, Netlib, FlexiBLAS and MKL (NVPL and ArmPL are
-aarch64-only, and their Spack packages download the vendor's binaries).
+aarch64-only, and their Spack packages download the vendor's binaries),
+and for `kokkos-kernels`: `+kokkos ^kokkos-kernels +openmp ^kokkos
++openmp`, Kokkos Kernels built from source by Spack (#372); its release
+leg is refused, the variant being new in 1.12.0.
 MKL is Intel's apt package, declared to Spack as an external
 (`/opt/intel/oneapi`): Spack's own package would download Intel's
 installer, gigabytes, on every cache miss. For each, it builds and
@@ -326,7 +329,11 @@ generic system:
 - a reference no machine meets, and `-C`, each failing the test, in the
   performance and the sanity stage respectively;
 - `bmb_build_run` on this commit's tarball (`make dist`);
-- `bmb_report` on every `result.json` they left.
+- `bmb_report` on every `result.json` they left;
+- `bmb_build_run` on the tarball again, against Kokkos Kernels (#372):
+  the `kokkos-kernels` job's cached native build given through
+  `configure_options=KokkosKernels_ROOT=...,Kokkos_ROOT=...`, ddot and
+  dgemm passing, their results recorded as `kokkos-kernels`.
 
 ReFrame skips a test file it cannot load with a warning and exit status
 0, so each step counts the tests that ran, rather than trust the status.

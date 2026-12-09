@@ -36,7 +36,7 @@ follows the same shape (see
    for `--cache cold`; level 3 declares it, having no `bytes`.
 
 An extension of the BLAS (#171), a call some libraries have and others
-not (`axpby`, `gemmt`), is marked `ext` in `routines.txt`. `configure`
+not (`axpby`, `gemmt`, `sbgemm`), is marked `ext` in `routines.txt`. `configure`
 probes for it as for the batched GEMM, declared in the header and
 defined in the library, all four precisions, and defines
 `HAVE_CBLAS_<FAMILY>`. Its source compiles the call only under that
@@ -161,8 +161,8 @@ changes:
 What is the operation's stays in its source, with `#if BMB_COMPLEX` or
 `#if BMB_SINGLE` where the precisions differ in substance, as single
 precision's scale in GEMM's check. Adding a precision BLAS has to a
-family is one line of the table, and its `src/c/netlib/` entry point for
-the Netlib build. Every routine is in a family: GEMM since #200, the
+family is one line of the table, its `src/c/netlib/` entry point for
+the Netlib build, and its place in Kokkos Kernels' layer (below). Every routine is in a family: GEMM since #200, the
 rest of level 3 since #201, level 2 since #202, level 1 since #203, each
 checked to give exactly what its own file did (the corrupted check's values to the
 digit, the counts, the copies `--cache cold` takes, every field the
@@ -383,7 +383,13 @@ directory), the routine and how many data rows the sweep should produce;
 Then add the routine to **`src/c/routines.txt`**, one line: its name,
 level, precision, what `-m` and `-M` are (#199), and its family (see
 below). A new precision of an existing family is that line, its smoke
-test and its Netlib entry point; no source. Every list of the
+test, its Netlib entry point and its Kokkos Kernels one; no source.
+Every benchmark links the whole CBLAS interface it calls, so under
+Kokkos Kernels a new routine needs either a `cblas_*` in
+`src/c/kokkos/bmb_kokkos_cblas.cpp` and its name in `configure.ac`'s
+`bmb_given`, or, where KokkosBlas has no such call, a stub in
+`src/c/kokkos/bmb_kokkos_missing.c` (`BMB_MISSING`): without either,
+the `kokkos-kernels` build does not link. Every list of the
 routines is written from that table, between `BEGIN routines (...)` and
 `END routines (...)` lines, by `src/c/routines.sh`, which `./autogen.sh`
 runs before `autoreconf`:

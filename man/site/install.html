@@ -30,7 +30,7 @@ sudo make install</pre>
 <pre>mkdir build-blis &amp;&amp; cd build-blis
 ../configure --with-blas-backend=blis
 make</pre>
-<p>A library outside the usual places is found through the variables a module sets (<code>OPENBLAS_ROOT</code>, <code>BLIS_INCDIR</code>, <code>MKLROOT</code>, <code>AOCL_ROOT</code>, <code>KokkosKernels_ROOT</code>, …), or named on the command line, which wins over everything else:</p>
+<p>A library outside the usual places is found through the variables a module sets (<code>OPENBLAS_ROOT</code>, <code>BLIS_INCDIR</code>, <code>MKLROOT</code>, <code>AOCL_ROOT</code>, <code>KOKKOS_KERNELS_ROOT</code>, …), or named on the command line, which wins over everything else:</p>
 <pre>./configure --with-blas-backend=openblas --with-blas-incpath=/opt/openblas/include --with-blas-libpath=/opt/openblas/lib</pre>
 
 <h2 id="where">Where it goes</h2>

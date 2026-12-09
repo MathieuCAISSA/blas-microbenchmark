@@ -20,7 +20,7 @@ changing it:
 | If you touch | Read |
 |---|---|
 | a benchmark, `src/c/common`, timing, rates, `--verify` | [doc/dev/benchmarks.md](doc/dev/benchmarks.md) |
-| `configure.ac`, a BLAS library, `bmb_threads.c`, `bmb_build.c`, `bmb_machine.c`, `src/c/netlib`, `src/c/mkl` | [doc/dev/backends.md](doc/dev/backends.md) |
+| `configure.ac`, a BLAS library, `bmb_threads.c`, `bmb_build.c`, `bmb_machine.c`, `src/c/netlib`, `src/c/mkl`, `src/c/kokkos` | [doc/dev/backends.md](doc/dev/backends.md) |
 | `bmb_report`, `bmb_suite`, `bmb_mcp`, `src/report`, `src/suite`, `src/mcp`, `doc/images` | [doc/dev/report.md](doc/dev/report.md) |
 | the README, `--help`, `man/`, the site, `skills/` | [doc/dev/documentation.md](doc/dev/documentation.md) |
 | `.github/` | [doc/dev/ci.md](doc/dev/ci.md) |
@@ -147,7 +147,7 @@ gcovr --root .. src --exclude '.*/(test|fuzz)_[^/]*$' --html-details cov.html --
 
 `cov.html` shows each file line by line. There is no threshold: read it
 for paths no test takes, then decide whether one should. A line no test
-can reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, on glibc
+can reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, Kokkos Kernels, on glibc
 Linux) is excluded where it is, with gcovr's marker and its
 reason (`/* GCOVR_EXCL_BR_LINE: uname() cannot fail ... */`; see
 [doc/dev/ci.md](doc/dev/ci.md#coverage)); one nobody wrote a test for gets
@@ -217,7 +217,7 @@ groff or `man`, `test_man_html.sh` without mandoc, `test_editorconfig.sh`
 and `test_doc_links.sh` outside a git checkout, `test_actions_pinned.sh`
 without `.github/`, `test_spack_repo_index.sh` without the index, `test_configure_paths.sh` in a source tree configured
 in place, `test_bmb_alloc_failures.sh` under AddressSanitizer (the
-`sanitizers` job), `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it, and, under a backend with only some of the routines (Kokkos Kernels, #367), each routine it lacks and the tests of the harness that need one (`bmb_needs`), and, where it runs on one thread (a Kokkos without OpenMP, `BMB_ONE_THREAD`), `test_bmb_report_render.sh`, whose thread scaling needs two; `test_netlib_cblas` is only built for Netlib, `test_kokkos_cblas` for Kokkos Kernels. Every
+`sanitizers` job) and outside glibc, `test_bmb_colors.sh` without `script(1)` or a terminal it can open, `test_plugin.sh` without `.claude-plugin/` or `python3`, `test_bmb_star.sh` on one core, and the tests of an extension of the BLAS (axpby, gemmt, sbgemm) where the library lacks it, and, under a backend with only some of the routines (Kokkos Kernels, #367), each routine it lacks and the tests of the harness that need one (`bmb_needs`), and, where it runs on one thread (a Kokkos without OpenMP, `BMB_ONE_THREAD`), `test_bmb_report_render.sh`, whose thread scaling needs two, and `test_bmb_threads_env.sh`, whose thread counts do; `test_netlib_cblas` is only built for Netlib, `test_kokkos_cblas` for Kokkos Kernels. Every
 other test runs anywhere. The mandoc lint is left out, with a
 note in the log, where mandoc is not installed. `BMB_MAN_STRICT=1` turns
 each of those into a failure — the `man` CI job sets it.
@@ -291,7 +291,8 @@ doc/dev/         # the rest of this guide, one file per part (see above)
 tests/           # the project's own tests: the release files, the
                  # editor settings, the documentation's links, the pins,
                  # configure's search order, the coverage exclusions, the
-                 # lists of routines, the Spack index, the plugin
+                 # lists of routines, the known bugs, the Spack
+                 # index, the plugin
 .clusterfuzzlite/
                  # how ClusterFuzzLite builds the fuzz targets (its
                  # Dockerfile, build.sh and project.yaml), for the fuzz
@@ -308,7 +309,8 @@ packaging/reframe/
                  # community files GitHub reads there: CODE_OF_CONDUCT.md,
                  # SECURITY.md, and REVIEWS.md beside the PR template
 .github/scripts/ # what CI runs: lint.sh (make lint), cppcheck.sh, verify-sweep.sh,
-                 # spack-check.sh, install-oneapi-mkl.sh, and the
+                 # spack-check.sh, install-oneapi-mkl.sh,
+                 # install-kokkos-kernels.sh, and the
                  # sanitizers job's leak suppressions (lsan-suppressions.txt)
 ```
 

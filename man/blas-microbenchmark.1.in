@@ -161,14 +161,17 @@ dger, cgeru, zgeru, cgerc and zgerc; ssyr, dsyr, cher and zher; ssyr2,
 dsyr2, cher2 and zher2; in either storage order, a row\-major matrix
 given to KokkosBlas as row\-major (LayoutRight).
 Not gbmv, symv, hemv, spmv, the triangular, packed and band
-matrix\-vector routines, gemmt, symm, hemm, syrk, herk, syr2k or her2k,
-which KokkosBlas does not have.
+matrix\-vector routines, gemmt, sbgemm, symm, hemm, syrk, herk, syr2k or
+her2k, which KokkosBlas does not have.
 Its own trmm ignores
 .B "\-\-diag U"
 and multiplies by the stored diagonal (kokkos/kokkos\-kernels#3432):
 .B \-\-verify
 stops on it, exit 2.
-Built with a TPL, Kokkos Kernels hands trmm to that library instead.
+Built with a TPL, Kokkos Kernels hands trmm to that library instead,
+unless
+.B BMB_KOKKOS_NATIVE=1
+(ENVIRONMENT) runs its own kernel there too.
 The site's guide to Kokkos Kernels,
 https://mathieucaissa.github.io/blas\-microbenchmark/kokkos.html,
 explains its own kernels and a TPL behind them, and how to build and
@@ -440,7 +443,7 @@ call, the matrices one after the other in memory.
 MKL, NVPL and OpenBLAS (from 0.3.28, strided from 0.3.31) have both;
 BLIS and AOCL-BLAS
 .B group
-only; Netlib neither.
+only; Netlib and Kokkos Kernels neither.
 A mode the library does not have exits 77 without measuring anything.
 So does a batch of matrices whose M x N x K is at most 100^3 with
 OpenBLAS 0.3.28 to 0.3.34 built with DYNAMIC_ARCH, as distributions
@@ -1190,7 +1193,7 @@ profiling regions Kokkos Kernels opens:
 else the first of the warm\-up, else the one the batch is chosen by; no
 call is added for it.
 A point with none of those
-.RB ( "\-C \-x 0 \-w 0 \-b" )
+.RB ( "\-C \-x 0 \-w 0 \-b N" )
 is not watched.
 A TPL does not take every call (zher with a row\-major matrix goes back
 to the kernel), so the line says what ran, not what the build has.
@@ -1320,7 +1323,7 @@ one object holding the same information as fields:
 .BR blas ,
 .BR kernels ,
 .B path
-(Kokkos Kernels' only),
+(Kokkos Kernels' only, where a call was watched),
 .B blas_int_bits
 (32, or 64 in an ILP64 build),
 .B types
