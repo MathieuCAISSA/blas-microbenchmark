@@ -315,9 +315,12 @@ test takes:
   ...`); a file that is sourced says its shell (`# shellcheck shell=sh`).
   Locally: `git ls-files -z '*.sh' | xargs -0 shellcheck -S warning`
   (`apt install shellcheck`, or `pip install shellcheck-py`).
-- CodeQL (`codeql.yml`, its own workflow) builds the code, twice: on
-  OpenBLAS, and on Kokkos Kernels for its C++ layer (#371), from the
-  `kokkos-kernels` job's cached build. It runs
+- CodeQL (`codeql.yml`, its own workflow) builds the code on OpenBLAS,
+  then `src/c/kokkos` alone on Kokkos Kernels, for its C++ layer (#371),
+  from the `kokkos-kernels` job's cached build. Not the whole tree again:
+  sources compiled twice with other macros put two copies of each
+  function in the database, one without callers, which CodeQL reported
+  as unused (#393). It runs
   GitHub's security and quality queries, which follow data across
   functions. It runs on every pull request and push to `main`, and
   weekly, since the queries change on their own. Its findings go to the
@@ -343,6 +346,8 @@ test takes:
   the same for the seed files `fuzz_bmb_options` replays; the
   `-o` file created under the user's umask (won't fix); the exact
   comparison of exactly representable values in `test_bmb_verify.c`;
+  `bmb_kk::gemm`'s `alpha == 0`, BLAS's rule that A and B are then not
+  referenced, as `KokkosBlas::gemm` tests it (#380);
   the length of `bmb_options_parse()` without comments (the code style
   is comments for *why* only).
 

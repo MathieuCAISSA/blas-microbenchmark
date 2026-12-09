@@ -203,14 +203,19 @@ grep -q '^    "align": 4096,$' run.json && grep -q '^    "ld_pad": 8,$' run.json
 rm -f run.json run.txt stat.txt
 
 # --min-time (#164): samples past -i, as many as it takes, said in the
-# run line, and in a samples column of the table, before the copies.
-level3/double/bmb_dgemm -x 0 -i 1 -m 8 -M 8 -w 0 -T 0.01 -k cold -o adaptive.json >adaptive.txt 2>/dev/null \
+# run line, and in a samples column of the table, before the copies. One
+# call a sample on one thread (-b 1 -t 1), for 0.1 s: on a loaded
+# machine, a batch chosen for it, one call's fork and join across every
+# core, or the process waiting its turn, took a 0.01 s target in one
+# sample, and the run looked like -T did nothing (#393: seen in CI's
+# coverage at -O0, and under make -j).
+level3/double/bmb_dgemm -x 0 -i 1 -m 8 -M 8 -w 0 -b 1 -t 1 -T 0.1 -k cold -o adaptive.json >adaptive.txt 2>/dev/null \
     || fail "the -T run failed"
-grep -q '^# run: 0 s and 0 calls of warm-up, 1 sample or more, for 0.01 s, at most 10 s, ' adaptive.txt \
+grep -q '^# run: 0 s and 0 calls of warm-up, 1 sample or more, for 0.1 s, at most 10 s, ' adaptive.txt \
     || fail "the run line does not give -T: $(grep '^# run' adaptive.txt)"
 grep -v '^#' adaptive.txt | awk 'NR == 1 { exit !($(NF - 1) == "samples" && $NF == "copies") }' \
     || fail "no samples column before the copies: $(grep -v '^#' adaptive.txt | sed -n 1p)"
-grep -v '^#' adaptive.txt | awk 'NR == 2 { exit !($(NF - 1) > 1) }' || fail "-T 0.01 took a single sample"
+grep -v '^#' adaptive.txt | awk 'NR == 2 { exit !($(NF - 1) > 1) }' || fail "-T 0.1 took a single sample"
 grep -q '^      "samples": [0-9]*,$' adaptive.json || fail "json has no samples before the copies"
 rm -f adaptive.json adaptive.txt
 
