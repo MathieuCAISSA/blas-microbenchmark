@@ -59,9 +59,13 @@ class BlasMicrobenchmark(AutotoolsPackage):
     # its own kernels, or those of the library its TPL hands the calls to
     # (^kokkos-kernels +blas, +mkl or +armpl), which each result says
     # (# path:, #370). Kokkos Kernels provides no blas, so it is a variant.
+    # Sticky: +kokkos only when asked for. Without it, a spec naming a
+    # BLAS (^blis) could be met by Kokkos Kernels' TPL instead, which asks
+    # nothing of the library (no +cblas), and the concretizer took that.
     variant(
         "kokkos",
         default=False,
+        sticky=True,
         description="Measure Kokkos Kernels' BLAS (KokkosBlas, on the CPU) instead of a BLAS library",
     )
     depends_on("blas", when="~kokkos")
