@@ -141,11 +141,15 @@ and the routine's arguments
 .BR \-\-batch\-mode ;
 a series with others than the defaults is named by them, and results
 from before 1.9.0 count as the defaults)
-and star mode
+star mode
 .RB ( \-\-star :
 a series of instances, one a core, is named so, beside the threads of
-one call at the same count).
-Files that share all eleven make one curve: a sweep extended the next day, or
+one call at the same count)
+and, for Kokkos Kernels, the path its calls took
+.RB ( path :
+its own kernels or the library its TPL hands them to, named after it,
+"kokkos\-kernels \(pc native" or "kokkos\-kernels \(pc via OpenBLAS 0.3.26").
+Files that share all twelve make one curve: a sweep extended the next day, or
 thread counts measured in separate runs, merge on their own.
 A point measured in more than one file is drawn at the fastest
 measurement, and the page says so with the gap, so that a run which did
@@ -153,8 +157,8 @@ not reproduce does not go unnoticed; the others are kept as its runs.
 To compare two conditions on one machine, give each run its own label.
 .SS History of a library
 Series that differ only by the library's version \(em the same backend,
-CPU, label, storage order, padding, cache, fill, input files and
-arguments \(em make a
+CPU, label, storage order, padding, cache, fill, input files,
+arguments and path \(em make a
 history once
 there are three of them; two are the comparison chart's.
 A label that names the version, as

@@ -115,7 +115,7 @@ it comes from in brackets.
   optional field: `blas` is absent under Netlib, NVPL and ArmPL (#9's
   render test rewrote a line that was not there).
 - [ ] A coverage exclusion (`GCOVR_EXCL_*`) is for a line no test can
-  reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, on glibc
+  reach in the coverage jobs' builds (OpenBLAS, Netlib, BLIS, oneMKL, Kokkos Kernels, on glibc
   Linux), and its reason says why; one nobody wrote a test for
   gets the test ([coverage](../doc/dev/ci.md#coverage)).
 - [ ] A moved file is looked for under every form of its path, including
@@ -214,8 +214,8 @@ What makes a benchmark wrong without making it fail.
 - [ ] `CHANGELOG.md` has an entry under `[Unreleased]` if a user would
   notice the change.
 - [ ] A new backend, routine or CI job is in every list that names
-  them, which [the release's check-up](../doc/dev/release.md#cutting-a-release)
-  enumerates: the README, the man page, AGENTS.md, `doc/dev`, packaging
+  them, which [the milestone's lists](../doc/dev/milestone.md#markdown-files-and-lists)
+  enumerate: the README, the man page, AGENTS.md, `doc/dev`, packaging
   (#66's first push missed a dozen, #94). A routine is a line of
   `src/c/routines.txt`, its lists written by `src/c/routines.sh`, never
   edited by hand (#199).

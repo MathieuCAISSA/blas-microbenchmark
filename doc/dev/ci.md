@@ -37,10 +37,12 @@ down:
   the `openblas` job (whose `make check` reads every page and link) and
   the `man` job run, and the twelve jobs that build and test a library
   otherwise are skipped. A skipped job passes a required check, so they
-  run when `changes` fails (`!cancelled()`). The matrix jobs
-  (`browsers`, `docker`, `spack`) always run: a matrix job
+  run when `changes` fails (`!cancelled()`). The required matrix jobs
+  (`browsers`, `docker`, `spack`, `kokkos-kernels`) always run, the
+  last skipping its steps instead (#400): a matrix job
   skipped whole reports under its bare name, and its checks, required
-  under their matrix names, would never come.
+  under their matrix names, would never come. `coverage`, a matrix job
+  not required, is skipped whole.
 - **No run again before a merge**: AGENTS.md's "Working on an issue"
   says when a green pull request needs updating, and when its files'
   tests run locally instead.
@@ -67,7 +69,8 @@ OpenBLAS (#370), which has the LAPACK `crot_` and `zrot_` its complex rot
 calls; and `serial`, Serial only, one thread. Each build is cached
 (`~/kokkos`), keyed on the variant and the script's hash, so a new
 version or option rebuilds it and nothing else does; the `coverage`
-job's `kokkos-kernels` leg and CodeQL restore the `native` one, which is
+job's `kokkos-kernels` leg, the `reframe` job and CodeQL restore the
+`native` one, which is
 why the job runs on `ubuntu-latest` as they do. Each leg checks that
 `configure` found Kokkos Kernels with one thread exactly where Kokkos has
 no OpenMP (`BMB_ONE_THREAD`), and that `--version` names the execution
@@ -131,8 +134,9 @@ unless `util-linux` is installed. It then runs `make html`, as `pages.yml` does 
 run `html.sh` alone (#283).
 
 The `spack` job builds the Spack package with Spack, against OpenBLAS,
-BLIS, AOCL-BLAS, Netlib, FlexiBLAS and MKL, from this commit's tarball and from the
-latest release, and runs its tests (`spack test run`), through
+BLIS, AOCL-BLAS, Netlib, FlexiBLAS and MKL, and as `+kokkos` against
+Kokkos Kernels' own kernels on OpenMP (#372), from this commit's tarball and from the
+latest release (which `+kokkos` refuses before 1.12.0), and runs its tests (`spack test run`), through
 `.github/scripts/spack-check.sh`; see [packaging](packaging.md#in-ci).
 
 The `docker` job builds the Docker image once per backend it offers
@@ -189,7 +193,7 @@ line-by-line HTML report, an lcov file and a Cobertura one are in the
 `coverage-<backend>` artifact. AGENTS.md gives the same commands for a local run.
 The Cobertura file goes to [Codecov](https://codecov.io/gh/MathieuCAISSA/blas-microbenchmark),
 which draws the README's coverage badge and the history of the figure,
-merging the four reports of a commit (each flagged with its backend):
+merging the five reports of a commit (each flagged with its backend):
 uploaded with the job's OIDC token, so no secret is stored, and without
 failing the job when Codecov is down. `.github/codecov.yml` keeps its
 statuses informational and its pull request comments off. Codecov's
@@ -229,7 +233,7 @@ moves with the second).
 backend Ubuntu packages (#132), dead code removed (#133), tests for every
 path a test could take (#131, #134, #146), which found three
 descriptions cut short. What is left cannot run in the coverage jobs'
-builds (OpenBLAS, Netlib, BLIS and oneMKL, on glibc Linux), and is marked where it
+builds (OpenBLAS, Netlib, BLIS, oneMKL and Kokkos Kernels, on glibc Linux), and is marked where it
 is with gcovr's `GCOVR_EXCL_LINE`, `GCOVR_EXCL_BR_LINE` or
 `GCOVR_EXCL_START`/`STOP`, and the reason after a colon, such as:
 `uname()` or `clock_gettime(CLOCK_MONOTONIC)` failing, a call shorter

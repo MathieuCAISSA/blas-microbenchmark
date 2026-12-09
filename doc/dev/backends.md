@@ -311,7 +311,7 @@ reference BLAS, and the benchmark sources do not change:
   else the first of the warm-up, else the one the batch is chosen by),
   Kokkos Tools' region callbacks are set. No call is added for it, which
   would warm what `-x 0` leaves cold, and a point with none of those
-  (`-C -x 0 -w 0 -b`) has no path. Kokkos Kernels opens `KokkosBlas::gemm[TPL_BLAS,
+  (`-C -x 0 -w 0 -b N`) has no path. Kokkos Kernels opens `KokkosBlas::gemm[TPL_BLAS,
   double]` around a TPL's call and `KokkosBlas::gemm[ETI]` (or `[noETI]`)
   around its kernel; a TPL's wrapper that hands a call back opens the
   kernel's inside its own, so the innermost KokkosBlas regions say what

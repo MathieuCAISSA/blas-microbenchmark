@@ -24,8 +24,9 @@
   the run instead of looking fast. The CPU, its frequency, the library,
   its version and the kernels it chose, and how the run was made, are
   recorded with every result.
-- **Eight BLAS libraries**: OpenBLAS, BLIS, AMD AOCL-BLAS, Intel MKL,
-  NVPL, ArmPL, Netlib, or all those FlexiBLAS can load, from one build.
+- **Nine BLAS libraries**: OpenBLAS, BLIS, AMD AOCL-BLAS, Intel MKL,
+  NVPL, ArmPL, Netlib, or all those FlexiBLAS can load, from one build;
+  and Kokkos Kernels' BLAS on the CPU, its own kernels or a TPL's.
 - **One page of charts**, `bmb_report`: performance against size with the
   caches marked, libraries side by side, thread scaling, how far
   repeated runs spread, and, given the machine's peak, a roofline for
@@ -211,7 +212,9 @@ spack load blas-microbenchmark
 ```
 
 The BLAS can be `^openblas`, `^blis`, `^amdblis`, `^intel-oneapi-mkl`,
-`^nvpl-blas`, `^armpl-gcc`, `^netlib-lapack` or `^flexiblas`.
+`^nvpl-blas`, `^armpl-gcc`, `^netlib-lapack` or `^flexiblas`; from
+1.12.0, `+kokkos ^kokkos-kernels +openmp` measures Kokkos Kernels
+instead (see [its guide](https://mathieucaissa.github.io/blas-microbenchmark/kokkos.html)).
 
 ### In a container
 

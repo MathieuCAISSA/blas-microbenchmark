@@ -113,7 +113,8 @@ keeping with "nothing fetched". The decisions it implements are #1's, and
 the code points at them; the ones easiest to break by accident:
 
 - **A series is routine + backend + BLAS string + CPU + label + storage
-  order + cache + fill + input files + padding + arguments + star mode.**
+  order + cache + fill + input files + padding + arguments + star mode +
+  path (Kokkos Kernels' own kernels or its TPL's library, #370).**
   The input files are every set's SHA-256s, in order (`inputsKey`): a
   run's sets make one curve, unless two have the same size, when each
   set is a series of its own (`perSet`, #358). Files sharing one merge; a duplicate point keeps the fastest
@@ -237,7 +238,7 @@ then Firefox if geckodriver is there too; with none, the tests SKIP.
 
 | Browser | CI | Locally |
 |---|---|---|
-| Chrome | the x86 jobs (`openblas`, `blis`, `aocl`, `netlib`, `mkl`, `sanitizers`, `coverage`) | found on its own |
+| Chrome | the x86 jobs (`openblas`, `blis`, `aocl`, `netlib`, `mkl`, `kokkos-kernels`, `ilp64`, `sanitizers`, `coverage`) | found on its own |
 | Firefox | `browsers` job | `BMB_BROWSER=firefox make check` |
 | Edge | `browsers` job | `BMB_BROWSER=microsoft-edge make check` |
 

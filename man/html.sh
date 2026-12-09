@@ -535,7 +535,7 @@ rm -f "$out/development.body"
     echo '<ul class="features">'
     echo '  <li><b>104 benchmarks</b>, one executable per BLAS routine, levels 1 to 3, in single, double and complex precision; the same options for all, each refusing the arguments it does not have.</li>'
     echo '  <li><b>Numbers you can trust</b>: every point checked against a reference before it is timed; the CPU, its frequency, the library and its version recorded with it.</li>'
-    echo '  <li><b>Eight BLAS libraries</b>: OpenBLAS, BLIS, AMD AOCL-BLAS, Intel MKL, NVPL, ArmPL, Netlib, or all those FlexiBLAS loads, from one build.</li>'
+    echo '  <li><b>Nine BLAS libraries</b>: OpenBLAS, BLIS, AMD AOCL-BLAS, Intel MKL, NVPL, ArmPL, Netlib, or all those FlexiBLAS loads, from one build; and Kokkos Kernels&#39; BLAS on the CPU.</li>'
     echo '  <li><b>Made for HPC sites</b>: a Spack package, a Docker image that Apptainer runs, and ReFrame tests.</li>'
     echo '</ul>'
     echo '<h2 class="landing-h">Where to go next</h2>'
@@ -547,7 +547,7 @@ rm -f "$out/development.body"
                 install) d="From a release, with Spack, in a container, from git; checking the download." ;;
                 first-run) d="Run a routine, read what it prints, sweep sizes and threads, save the results." ;;
                 compare) d="Measure several libraries, or runs, and see them side by side." ;;
-                backends) d="The eight libraries it builds against, how each is found and threaded." ;;
+                backends) d="The nine libraries it builds against, how each is found and threaded." ;;
                 hpc) d="Modules, Spack, Slurm, pinning and NUMA, Apptainer." ;;
                 reframe) d="Every benchmark as a ReFrame test, with your references." ;;
                 agents) d="bmb_mcp and the skills: an AI agent measuring as the project does." ;;

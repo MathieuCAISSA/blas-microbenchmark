@@ -26,6 +26,9 @@ reports are about input that someone else could supply:
 - command-line input that makes a benchmark read or write out of bounds,
   or allocate far more than it reports (sizes are checked before any
   allocation);
+- an operand file given to `--input` (Matrix Market or NumPy) that makes
+  a benchmark read or write out of bounds, or allocate far more than the
+  file's size calls for;
 - a profile file or a `--blas` path that makes `bmb_suite` run something
   other than the benchmarks of the suite it names;
 - a request to `bmb_mcp`, which an agent writes and a prompt can steer,
