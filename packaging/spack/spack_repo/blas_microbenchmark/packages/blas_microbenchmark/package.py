@@ -171,7 +171,7 @@ class BlasMicrobenchmark(AutotoolsPackage):
         if self.spec.satisfies("+kokkos"):
             kk = self.spec["kokkos-kernels"].version
             expected = f"BLAS backend: kokkos-kernels (Kokkos Kernels {kk}"
-            assert expected in " ".join(out), f"no '{expected}' in {out}"
+            assert expected in out, f"no '{expected}' in {out}"
             return
         backend = BACKENDS[self.spec["blas"].name]
         if backend == "flexiblas":
@@ -183,30 +183,31 @@ class BlasMicrobenchmark(AutotoolsPackage):
         dgemm = join_path(self.prefix.libexec, "blas-microbenchmark", "level3", "bmb_dgemm")
         out = which("ldd", required=True)(dgemm, output=str, error=str)
         if self.spec.satisfies("+kokkos"):
-            # Kokkos Kernels' libraries and Kokkos's, each from its prefix.
-            checks = [
-                (self.spec["kokkos-kernels"], ["kokkoskernels"]),
-                (self.spec["kokkos"], ["kokkoscore", "kokkoscontainers"]),
-            ]
-        else:
-            blas = self.spec["blas"]
-            # The provider's own libraries: MKL's list also has the
-            # compiler's OpenMP runtime, which is not under its prefix.
-            checks = [(blas, [
-                os.path.basename(lib).split(".so")[0][3:]
-                for lib in blas.libs
-                if os.path.realpath(lib).startswith(os.path.realpath(blas.prefix))
-            ])]
-        for dep, names in checks:
-            self._loads_from(out, dep, names)
+            # Kokkos's core, from its prefix. Kokkos Kernels' library only
+            # where it is loaded: the layer instantiates the templates it
+            # calls, and a Kokkos Kernels that compiled none of them
+            # (Spack's builds double alone) leaves the linker nothing to
+            # take from it (--as-needed). Loaded, it is the spec's.
+            self._loads_from(out, self.spec["kokkos"], ["kokkoscore"])
+            self._loads_from(out, self.spec["kokkos-kernels"], ["kokkoskernels"], required=False)
+            return
+        blas = self.spec["blas"]
+        # The provider's own libraries: MKL's list also has the compiler's
+        # OpenMP runtime, which is not under its prefix.
+        self._loads_from(out, blas, [
+            os.path.basename(lib).split(".so")[0][3:]
+            for lib in blas.libs
+            if os.path.realpath(lib).startswith(os.path.realpath(blas.prefix))
+        ])
 
-    def _loads_from(self, out, dep, names):
-        """each of names, a lib<name>.so in ldd's out, comes from dep's prefix"""
+    def _loads_from(self, out, dep, names, required=True):
+        """each of names, a lib<name>.so in ldd's out, comes from dep's
+        prefix; with required, it is there"""
         prefix = os.path.realpath(dep.prefix)
         assert names, f"no library of {dep.name} under {dep.prefix}"
         for name in names:
             lines = [line for line in out.splitlines() if re.search(rf"\blib{re.escape(name)}\.so", line)]
-            assert lines, f"bmb_dgemm does not load lib{name}: {out}"
+            assert lines or not required, f"bmb_dgemm does not load lib{name}: {out}"
             for line in lines:
                 path = line.split("=>")[-1].split("(")[0].strip()
                 assert os.path.realpath(path).startswith(prefix), (

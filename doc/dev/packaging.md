@@ -69,7 +69,7 @@ methods on an installed spec:
 | Test | What it checks |
 |---|---|
 | `test_version` | `bmb_dgemm --version` names the version and the backend of the spec, with `+kokkos` the version of Kokkos Kernels |
-| `test_linked_library` | `bmb_dgemm` loads the BLAS of the spec (`ldd`), not another one installed: what a library named differently in Spack and in the distribution would cause; with `+kokkos`, Kokkos Kernels' library and Kokkos's, each from its own prefix |
+| `test_linked_library` | `bmb_dgemm` loads the BLAS of the spec (`ldd`), not another one installed: what a library named differently in Spack and in the distribution would cause; with `+kokkos`, Kokkos's core from its prefix, and Kokkos Kernels' library from its own where it is loaded: a Kokkos Kernels that compiled none of the templates the layer calls (Spack's builds `double` alone) leaves the linker nothing to take from it |
 | `test_benchmarks` | every benchmark, at a tiny size, says its result was verified, but an extension of the BLAS the library lacks (axpby, gemmt, sbgemm, from 1.10.0), which exits 77 saying which call is missing; at least 113 from 1.10.0 |
 | `test_report` | `bmb_report` turns a result file into a page carrying it |
 | `test_bmb_suite` | `bmb_suite` runs two benchmarks of the install into a directory, which `bmb_report` takes; skipped before 1.9.0 |
