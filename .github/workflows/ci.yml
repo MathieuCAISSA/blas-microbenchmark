@@ -641,6 +641,8 @@ jobs:
         if: env.BUILD == 'true'
         run: |
           grep -q '^#define BMB_BACKEND_KOKKOS_KERNELS 1$' build/config.h
+          # axpby, which its layer gives (#368): not skipped as missing.
+          grep -q '^#define HAVE_CBLAS_AXPBY 1$' build/config.h
           if [ "$VARIANT" = serial ]; then
             grep -q '^#define BMB_ONE_THREAD 1$' build/config.h
           elif grep -q '^#define BMB_ONE_THREAD 1$' build/config.h; then

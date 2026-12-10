@@ -245,7 +245,7 @@ bmb_check_run() {
     if bmb_missing "$bmb_routine"; then
         bmb_status=0
         bmb_err=`"$bmb_prog" "$@" 2>&1 >/dev/null` || bmb_status=$?
-        [ "$bmb_status" -eq 77 ] && echo "$bmb_err" | grep -q "$bmb_routine: this build's .* has no cblas_$bmb_routine in its CBLAS layer" \
+        [ "$bmb_status" -eq 77 ] && echo "$bmb_err" | grep -q "$bmb_routine: this build's .* has no cblas_$bmb_routine\(_sub\)\{0,1\} in its CBLAS layer" \
             || bmb_fail "$bmb_routine: not given by this build's backend, and not skipped saying so (exit $bmb_status): $bmb_err"
         echo "SKIP: $bmb_err"
         exit 77
