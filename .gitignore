@@ -36,6 +36,9 @@ src/c/level[123]/*/bmb_*
 !src/c/level[123]/*/bmb_*.c
 .dirstamp
 
+# Python's bytecode (src/mcp, tests)
+__pycache__/
+
 # Editor / OS cruft
 *.swp
 *~

@@ -22,7 +22,7 @@ bmb_dgemm -m 1024:16384 -t 1,2,4,8,16,32 -l "$SLURM_JOB_PARTITION" -o "dgemm-$SL
 <h2 id="pinning">Pinning threads and memory</h2>
 <p>Where threads run, and which memory they use, change the numbers as soon as there is more than one:</p>
 <ul>
-<li><b>Threads.</b> <code>OMP_PROC_BIND=close OMP_PLACES=cores</code> pins the threads of the OpenMP-threaded libraries (BLIS, AOCL-BLAS, MKL, NVPL, ArmPL, OpenBLAS built with OpenMP); <code>taskset -c 0-7</code> a pthreads-built OpenBLAS.</li>
+<li><b>Threads.</b> <code>OMP_PROC_BIND=close OMP_PLACES=cores</code> pins the threads of the OpenMP-threaded libraries (BLIS, AOCL-BLAS, MKL, NVPL, ArmPL, OpenBLAS built with OpenMP, Kokkos Kernels on a Kokkos built with OpenMP); <code>taskset -c 0-7</code> a pthreads-built OpenBLAS.</li>
 <li><b>Memory.</b> The operands are allocated and filled by one thread, so on a machine with several NUMA nodes every page lands on that thread's node. Measure one node at a time, which is usually what you want to compare, or spread the pages over all of them:
 <pre>numactl --cpunodebind=0 --membind=0 bmb_dgemm -t 1:16
 numactl --interleave=all bmb_dgemm -t 1:32</pre></li>

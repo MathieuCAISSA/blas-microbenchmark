@@ -302,7 +302,10 @@ const char *bmb_build_missing(const char *routine)
 
     snprintf(word, sizeof(word), " %s ", routine);
     if (strstr(BMB_BACKEND_MISSING, word) != NULL) {
-        snprintf(what, sizeof(what), "cblas_%s in its CBLAS layer over KokkosBlas", routine);
+        /* CBLAS's complex dotu returns through a pointer, as cblas_?dotu_sub. */
+        const char *sub = strcmp(routine, "cdotu") == 0 || strcmp(routine, "zdotu") == 0 ? "_sub" : "";
+
+        snprintf(what, sizeof(what), "cblas_%s%s in its CBLAS layer over KokkosBlas", routine, sub);
         return what;
     }
 #else

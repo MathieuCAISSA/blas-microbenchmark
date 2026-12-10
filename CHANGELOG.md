@@ -32,8 +32,11 @@ releases with the same major version can be compared and read by the same
   Every result says which path its calls took (#370): `# path: native`,
   Kokkos Kernels' own kernels, or `via OpenBLAS 0.3.26`, the library its
   TPL hands them to; watched on a call outside the timing, as a TPL hands
-  some calls back (zher with a row-major matrix). `bmb_report` keeps the
-  paths apart, as series and as histories, named after them.
+  some calls back (axpby; syr, syr2, her, her2 and gerc with a row-major
+  matrix). A run that makes no such call (`-C -x 0 -w 0 -b 1`) records
+  none. `bmb_report` keeps the paths apart, as series and as histories,
+  named after them, and `bmb_mcp`'s `run_benchmark`, `read_result` and
+  `run_suite` give each result's path (#392).
 
 - `BMB_KOKKOS_NATIVE=1` runs Kokkos Kernels' own kernels in a build with
   a TPL (#380), so that one build measures both paths, the result

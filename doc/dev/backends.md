@@ -355,7 +355,12 @@ reference BLAS, and the benchmark sources do not change:
     declared for views of `HostSpace` where KokkosBlas passes views of the
     execution space, and iamax, declared for an `unsigned long` index
     where KokkosBlas passes an `int64_t` (kokkos/kokkos-kernels#3435,
-    reported from here).
+    reported from here). Others go back to the kernel when the program
+    runs, by design: axpby, which the TPL hands on as an axpy only where
+    beta is 1 (the benchmark's is 0.25, so always native); and, row-major,
+    syr, syr2, her, her2 and gerc, which it hands on only for a
+    `LayoutLeft` matrix. Every other routine and order goes to the TPL
+    (`# path:`, every benchmark in both orders, 2026-12-10, #414).
   - Building Kokkos Kernels with a TPL: `-DKokkosKernels_ENABLE_TPL_BLAS=
     ON -DBLAS_LIBRARIES=openblas -DBLAS_LIBRARY_DIRS=<dir>` (a name, not
     a path). Without a Fortran compiler, `-DF77_BLAS_MANGLE="(name,NAME)

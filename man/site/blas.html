@@ -4,7 +4,7 @@
 
 <h2 id="what">An interface, many libraries</h2>
 <p>The BLAS (Basic Linear Algebra Subprograms) is a standard set of vector and matrix operations, fixed in the 1970s and 1980s: add a multiple of one vector to another, multiply a matrix by a vector, multiply two matrices, solve a triangular system. Every numerical code that does linear algebra calls them, directly or through LAPACK, NumPy, Julia or a solver, and does not care who wrote them.</p>
-<p>So many libraries implement the same interface, each tuned its own way: <b>OpenBLAS</b>, <b>BLIS</b> and AMD's <b>AOCL-BLAS</b> built on it, Intel's <b>MKL</b>, NVIDIA's <b>NVPL</b>, Arm's <b>ArmPL</b>, and <b>Netlib</b>'s reference implementation, written for clarity rather than speed. The same program runs against any of them; how fast it runs depends on which. That is what these benchmarks measure (<a href="backends.html">The BLAS libraries</a>).</p>
+<p>So many libraries implement the same interface, each tuned its own way: <b>OpenBLAS</b>, <b>BLIS</b> and AMD's <b>AOCL-BLAS</b> built on it, Intel's <b>MKL</b>, NVIDIA's <b>NVPL</b>, Arm's <b>ArmPL</b>, <b>Kokkos Kernels</b>, the Kokkos ecosystem's, which works on Kokkos views and can hand its calls to one of the others, and <b>Netlib</b>'s reference implementation, written for clarity rather than speed. The same program runs against any of them; how fast it runs depends on which. That is what these benchmarks measure (<a href="backends.html">The BLAS libraries</a>).</p>
 <p>The benchmarks call the BLAS through <b>CBLAS</b>, its C interface: <code>cblas_dgemm(...)</code>, with the storage order of the matrices as an argument (row-major, as C stores them, or column-major, as Fortran does; <code>--layout</code>).</p>
 
 <h2 id="levels">Three levels</h2>
