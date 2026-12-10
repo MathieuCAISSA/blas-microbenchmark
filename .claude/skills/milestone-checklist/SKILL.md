@@ -28,7 +28,7 @@ so: creating a milestone is the maintainer's decision.
    the milestone, leave it alone and note its number. Otherwise create it:
 
    ```bash
-   gh issue create --milestone X.Y.Z --label "area: project" --title "X.Y.Z: <heading>" --body-file <file>
+   gh issue create --milestone X.Y.Z --label maintenance --label "area: project" --title "X.Y.Z: <heading>" --body-file <file>
    ```
 
    with the body:
