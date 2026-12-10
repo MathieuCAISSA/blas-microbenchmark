@@ -27,7 +27,7 @@ changing it:
 | `packaging/`, `spack-repo-index.yaml`, `.claude-plugin/` | [doc/dev/packaging.md](doc/dev/packaging.md) |
 | the version, a release | [doc/dev/release.md](doc/dev/release.md) |
 | a milestone, created or closed | [doc/dev/milestone.md](doc/dev/milestone.md): its checklist issues, one per section, opened by the `milestone-checklist` skill (`.claude/skills/`) when it is created |
-| a library's bug (`bmb_known_wrong`, `bmb_batch_crash`, a warning in `bmb_build.c`) | [doc/dev/known-bugs.md](doc/dev/known-bugs.md): its row goes in with it, cited by its full reference |
+| a library's bug (`bmb_known_wrong`, `bmb_batch_crash`, a warning in `bmb_build.c`) | [doc/dev/known-bugs.md](doc/dev/known-bugs.md): its row goes in with it, cited by its full reference; reported upstream first, with the `upstream-report` skill, and checked each milestone with `known-bugs-check` (`.claude/skills/`) |
 
 ## Build & test
 
