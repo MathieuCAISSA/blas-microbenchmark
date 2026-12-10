@@ -17,9 +17,19 @@ B=level1/double/bmb_ddot
 config=${top_builddir:?top_builddir is not set}/config.h
 
 # A backend on one thread only (a Kokkos without OpenMP, #367) refuses the
-# counts these cases set: the other builds run them.
+# counts these cases set: the other builds run them. It reads no thread
+# variable (#415): OMP_NUM_THREADS=8, which a batch job often sets, and
+# KOKKOS_NUM_THREADS=8 leave it its one thread, not refused.
 if grep -q '^#define BMB_ONE_THREAD 1$' "$config"; then
-    echo "SKIP: this build's backend runs on one thread only"
+    rm -rf "$T"
+    mkdir "$T"
+    OMP_NUM_THREADS=8 KOKKOS_NUM_THREADS=8 "$B" -x 0 -w 0 -i 1 -v 8 -o "$T/one.json" >/dev/null 2>"$T/one.err" ||
+        { echo "FAIL: OMP_NUM_THREADS=8 refused on one thread: $(cat "$T/one.err")"; exit 1; }
+    grep -q '"thread_count": 1,' "$T/one.json" ||
+        { echo "FAIL: OMP_NUM_THREADS=8 not left aside: $(grep thread_count "$T/one.json")"; exit 1; }
+    rm -rf "$T"
+    echo "ok   one thread only: OMP_NUM_THREADS=8 and KOKKOS_NUM_THREADS=8 left aside, one thread run"
+    echo "SKIP: the other cases need more than one thread"
     exit 77
 fi
 

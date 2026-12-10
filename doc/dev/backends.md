@@ -295,7 +295,21 @@ reference BLAS, and the benchmark sources do not change:
   whose instances take their whole pool) runs on one thread, and
   refuses `-t` above 1 before the first point (`bmb_threads_can_run()`);
   `configure` defines `BMB_ONE_THREAD` for it, which the tests read
-  (`bmb_one_thread`). `Kokkos::finalize()` runs at exit.
+  (`bmb_one_thread`), and with which no thread variable is read: an
+  `OMP_NUM_THREADS=8` set for a batch job would have asked it for 8
+  threads and been refused (#415). `Kokkos::finalize()` runs at exit.
+  With a TPL, `bmb_tpl_threads()` tells the library the count through
+  `openblas_set_num_threads`, `MKL_Set_Num_Threads` or BLIS's
+  `bli_thread_set_num_threads` (a `dim_t`), whichever it has, and
+  `omp_set_num_threads`, looked up where Kokkos has no OpenMP of its own.
+  `bmb_threads_can_run()` also checks `BMB_KOKKOS_NATIVE`
+  (`bmb_kokkos_check_native()`): 1, 0 or empty, and 1 only where
+  `BMB_KOKKOS_IMPL` is defined, else exit 1 before anything is printed.
+- **Kokkos Tools.** The path watch (#370) sets Kokkos's region
+  callbacks; a profiler loaded with `KOKKOS_TOOLS_LIBS` has its own set
+  aside, called from the watch, and put back when it stops (#415), so
+  that it sees every call. `test_bmb_path.sh` loads a counting one,
+  `src/c/bmb_kokkos_tool.c`.
 - **Provenance.** The version string is `Kokkos Kernels 5.3.1, Kokkos
   5.3.1, OpenMP, no TPL`: both versions, the execution space, and the
   third-party library Kokkos Kernels hands its calls to, if any:

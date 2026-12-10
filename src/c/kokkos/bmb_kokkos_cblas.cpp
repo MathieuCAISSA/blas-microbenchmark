@@ -122,15 +122,10 @@ void bmb_initialize(unsigned int count)
         setenv("KOKKOS_NUM_THREADS", saved.c_str(), 1);
     }
     std::atexit(bmb_finalize);
+    /* bmb_kokkos_check_native() refused, before anything was printed, a
+     * value other than 0 or 1, and 1 where it cannot be honoured. */
     const char *native = std::getenv("BMB_KOKKOS_NATIVE");
     bmb_native = native != nullptr && std::strcmp(native, "1") == 0;
-#if !defined(BMB_KOKKOS_IMPL)
-    if (bmb_native) {
-        std::fprintf(stderr, "BMB_KOKKOS_NATIVE=1: this Kokkos Kernels' dispatch classes are not of the shape this "
-                             "build calls (configure said so); its own kernels cannot be forced.\n");
-        std::exit(EXIT_FAILURE);
-    }
-#endif
 }
 
 /* Every benchmark here passes increments of 1; another would read the
@@ -393,8 +388,18 @@ bmb_region bmb_regions[bmb_region_most];
 int bmb_region_depth;
 unsigned int bmb_paths;
 
+/* A Kokkos Tools library's own region callbacks (KOKKOS_TOOLS_LIBS), set
+ * aside while the watch runs, called from it, and put back when it stops
+ * (#415): a profiler sees every region, watched or not. */
+bool bmb_watching;
+Kokkos_Profiling_pushFunction bmb_tool_push;
+Kokkos_Profiling_popFunction bmb_tool_pop;
+
 void bmb_push(const char *name)
 {
+    if (bmb_tool_push != nullptr) {
+        bmb_tool_push(name);
+    }
     const bool blas = std::strncmp(name, "KokkosBlas::", 12) == 0;
 
     if (blas && bmb_region_depth > 0 && bmb_region_depth <= bmb_region_most) {
@@ -409,6 +414,9 @@ void bmb_push(const char *name)
 
 void bmb_pop()
 {
+    if (bmb_tool_pop != nullptr) {
+        bmb_tool_pop();
+    }
     if (bmb_region_depth == 0) { /* GCOVR_EXCL_BR_LINE: a pop without its push; Kokkos pairs them */
         return; /* GCOVR_EXCL_LINE: a pop without its push; Kokkos pairs them */
     }
@@ -421,19 +429,31 @@ void bmb_pop()
 /* A call the TPL takes runs on the library's own threads, not on the
  * instance's: OpenBLAS's pool, all the cores unless told (#370). So the
  * library is told the count, as the benchmark tells it when it is the
- * backend, by its own call where it has one; and an OpenMP library by
- * OpenMP's, which a Kokkos::OpenMP instance does not change. */
+ * backend, by its own call where it has one (BLIS's takes a dim_t, #415);
+ * and an OpenMP library by OpenMP's, which a Kokkos::OpenMP instance does
+ * not change, looked up where Kokkos has no OpenMP of its own (ArmPL
+ * under Serial, one thread). */
 void bmb_tpl_threads(unsigned int count)
 {
 #if defined(KOKKOSKERNELS_ENABLE_TPL_BLAS) || defined(KOKKOSKERNELS_ENABLE_TPL_MKL) \
     || defined(KOKKOSKERNELS_ENABLE_TPL_ARMPL)
     using set_t = void (*)(int);
-    const char *const names[] = {"openblas_set_num_threads", "MKL_Set_Num_Threads"};
+    using set_dim_t = void (*)(std::int64_t);
+    const char *const names[] = {"openblas_set_num_threads", "MKL_Set_Num_Threads"
+#if !defined(KOKKOS_ENABLE_OPENMP)
+                                 ,
+                                 "omp_set_num_threads"
+#endif
+    };
 
     for (const char *name : names) {
         if (const auto set = reinterpret_cast<set_t>(dlsym(RTLD_DEFAULT, name)); set != nullptr) {
             set(static_cast<int>(count));
         }
+    }
+    if (const auto set = reinterpret_cast<set_dim_t>(dlsym(RTLD_DEFAULT, "bli_thread_set_num_threads"));
+        set != nullptr) {
+        set(static_cast<std::int64_t>(count));
     }
 #if defined(KOKKOS_ENABLE_OPENMP)
     omp_set_num_threads(static_cast<int>(count));
@@ -460,6 +480,31 @@ int bmb_kokkos_check_threads(unsigned int most)
         std::fprintf(stderr, "Kokkos runs on %s here, one thread: -t %u cannot be run.\n", Space::name(), most);
         return -1;
     }
+    return 0;
+#endif
+}
+
+/* BMB_KOKKOS_NATIVE (#380): 1 forces Kokkos Kernels' own kernels, 0 or
+ * unset leaves the choice to it; anything else is refused (#415), as is 1
+ * where configure found no dispatch classes of the shape this build
+ * calls. Before anything is printed. */
+int bmb_kokkos_check_native(void)
+{
+    const char *native = std::getenv("BMB_KOKKOS_NATIVE");
+
+    if (native == nullptr || native[0] == '\0' || std::strcmp(native, "0") == 0) {
+        return 0;
+    }
+    if (std::strcmp(native, "1") != 0) {
+        std::fprintf(stderr, "BMB_KOKKOS_NATIVE=\"%.32s\": 1 runs Kokkos Kernels' own kernels, 0 or unset what it "
+                             "chooses; nothing else.\n", native);
+        return -1;
+    }
+#if !defined(BMB_KOKKOS_IMPL)
+    std::fprintf(stderr, "BMB_KOKKOS_NATIVE=1: this Kokkos Kernels' dispatch classes are not of the shape this "
+                         "build calls (configure said so); its own kernels cannot be forced.\n");
+    return -1;
+#else
     return 0;
 #endif
 }
@@ -495,8 +540,20 @@ unsigned int bmb_kokkos_watch(int on)
 
     bmb_paths = 0;
     bmb_region_depth = 0;
-    Kokkos::Tools::Experimental::set_push_region_callback(on ? bmb_push : nullptr);
-    Kokkos::Tools::Experimental::set_pop_region_callback(on ? bmb_pop : nullptr);
+    if (on && !bmb_watching) {
+        const Kokkos::Tools::Experimental::EventSet tool = Kokkos::Tools::Experimental::get_callbacks();
+
+        bmb_tool_push = tool.push_region;
+        bmb_tool_pop = tool.pop_region;
+        Kokkos::Tools::Experimental::set_push_region_callback(bmb_push);
+        Kokkos::Tools::Experimental::set_pop_region_callback(bmb_pop);
+    } else if (!on && bmb_watching) {
+        Kokkos::Tools::Experimental::set_push_region_callback(bmb_tool_push);
+        Kokkos::Tools::Experimental::set_pop_region_callback(bmb_tool_pop);
+        bmb_tool_push = nullptr;
+        bmb_tool_pop = nullptr;
+    }
+    bmb_watching = on != 0;
     return on ? 0 : paths;
 }
 

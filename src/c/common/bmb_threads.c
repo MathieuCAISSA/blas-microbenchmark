@@ -20,7 +20,12 @@
  * first, then OpenMP's, which its OpenMP backend reads when the first is
  * unset. Kokkos starts on the first point, outside the timing. */
 #include "../kokkos/bmb_kokkos.h"
+/* A Kokkos without OpenMP runs on one thread, and reads neither (#415):
+ * OMP_NUM_THREADS=8, which a batch job often sets, would have asked it
+ * for 8 and been refused. */
+#if !defined(BMB_ONE_THREAD)
 #define BMB_THREAD_ENV_VARS "KOKKOS_NUM_THREADS", "OMP_NUM_THREADS"
+#endif
 #elif defined(HAVE_FLEXIBLAS_API)
 /* FlexiBLAS passes the thread count on to the library it loaded, and has
  * no variable of its own: which ones apply is known only at run time. */
@@ -180,7 +185,10 @@ int bmb_threads_can_run(const bmb_options_t *opts)
     size_t most = 1;
     size_t i;
 
-    for (i = 0; i < opts->thread_count.count; i++) {
+    if (bmb_kokkos_check_native() != 0) {
+        return -1;
+    }
+    for (i = 0; !opts->star && i < opts->thread_count.count; i++) {
         if (opts->thread_count.values[i] > most) {
             most = opts->thread_count.values[i];
         }

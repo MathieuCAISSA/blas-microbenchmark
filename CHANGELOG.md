@@ -28,7 +28,11 @@ releases with the same major version can be compared and read by the same
   (kokkos/kokkos-kernels#3442, reported from here, #413).
   `--version` and every result give both versions, the execution space,
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
-  recorded with the other thread variables.
+  recorded with the other thread variables; a Kokkos without OpenMP
+  reads neither it nor `OMP_NUM_THREADS`, and runs on one thread. A TPL's
+  library is told the count `-t` gives (OpenBLAS, MKL, BLIS, an OpenMP
+  one), and a profiler loaded with `KOKKOS_TOOLS_LIBS` sees every call
+  (#415).
   Every result says which path its calls took (#370): `# path: native`,
   Kokkos Kernels' own kernels, or `via OpenBLAS 0.3.26`, the library its
   TPL hands them to; watched on a call outside the timing, as a TPL hands
@@ -39,7 +43,8 @@ releases with the same major version can be compared and read by the same
   a TPL (#380), so that one build measures both paths, the result
   recording the variable and `# path: native`; through Kokkos Kernels'
   internal dispatch classes, which `configure` checks, the variable
-  refused where they are of another shape.
+  refused where they are of another shape, and any value but 1, 0 or
+  empty (#415), before anything is printed.
 - Spack: `blas-microbenchmark +kokkos` builds the benchmarks against
   Kokkos Kernels 5.x (#372), its own kernels or its TPL as Kokkos
   Kernels' spec says (`^kokkos-kernels +openmp +blas`); ReFrame's

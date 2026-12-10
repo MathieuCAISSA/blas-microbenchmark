@@ -4,7 +4,9 @@
 # same in the table, the CSV and the JSON; the path the calls took, not
 # the build's: a TPL hands zher with a row-major matrix back to the
 # kernel. Watched on a call outside the timing, none added. Under
-# --star, the instances' calls. BMB_KOKKOS_NATIVE=1 (#380): the kernel.
+# --star, the instances' calls. BMB_KOKKOS_NATIVE=1 (#380): the kernel;
+# another value than 0 or 1 refused before anything is printed (#415). A
+# Kokkos Tools library keeps seeing the regions, watched or not (#415).
 # Nothing for a backend with one path.
 set -e
 
@@ -106,12 +108,32 @@ if grep -q '^#define BMB_KOKKOS_IMPL 1$' "$config"; then
     test "$p" = "$via" || fail "BMB_KOKKOS_NATIVE=0: '$p' recorded, '$via' expected"
     echo "ok   BMB_KOKKOS_NATIVE=1: native for ddot, dgemm and zgemm, recorded; =0 the build's"
 else
-    if BMB_KOKKOS_NATIVE=1 level1/double/bmb_ddot -x 0 -i 1 -w 0 -v 8 >/dev/null 2>"$T/native.err"; then
+    if BMB_KOKKOS_NATIVE=1 level1/double/bmb_ddot -x 0 -i 1 -w 0 -v 8 >"$T/native.out" 2>"$T/native.err"; then
         fail "BMB_KOKKOS_NATIVE=1 taken, where configure found no dispatch class to call"
     fi
     grep -q 'BMB_KOKKOS_NATIVE=1: ' "$T/native.err" || fail "BMB_KOKKOS_NATIVE=1 refused unsaid: $(cat "$T/native.err")"
-    echo "ok   BMB_KOKKOS_NATIVE=1 refused, said so: no dispatch class of the shape called"
+    test ! -s "$T/native.out" || fail "BMB_KOKKOS_NATIVE=1 refused after printing: $(cat "$T/native.out")"
+    echo "ok   BMB_KOKKOS_NATIVE=1 refused, said so, before anything printed: no dispatch class of the shape called"
 fi
+for v in yes true 2; do
+    rc=0
+    BMB_KOKKOS_NATIVE=$v level1/double/bmb_ddot -x 0 -i 1 -w 0 -v 8 >"$T/value.out" 2>"$T/value.err" || rc=$?
+    test "$rc" -eq 1 || fail "BMB_KOKKOS_NATIVE=$v: exit $rc, not 1"
+    grep -q "^BMB_KOKKOS_NATIVE=\"$v\": 1 runs" "$T/value.err" || fail "BMB_KOKKOS_NATIVE=$v refused unsaid: $(cat "$T/value.err")"
+    test ! -s "$T/value.out" || fail "BMB_KOKKOS_NATIVE=$v refused after printing: $(cat "$T/value.out")"
+done
+echo "ok   BMB_KOKKOS_NATIVE=yes, true or 2 refused, said so, before anything printed"
+
+# A profiler loaded with KOKKOS_TOOLS_LIBS: the regions of the watched
+# call passed on to it, and its callbacks given back for the timed ones.
+# It counts the KokkosBlas regions: one or none, it lost them.
+test -f libbmb_kokkos_tool.so || fail "no libbmb_kokkos_tool.so"
+KOKKOS_TOOLS_LIBS=$(pwd)/libbmb_kokkos_tool.so level1/double/bmb_ddot -x 0 -i 3 -w 0 -v 8 -b 1 >/dev/null 2>"$T/tool.err" ||
+    fail "under a Kokkos Tools library: $(cat "$T/tool.err")"
+n=$(sed -n 's/^bmb_kokkos_tool: \([0-9]*\) KokkosBlas regions$/\1/p' "$T/tool.err")
+test -n "$n" || fail "the Kokkos Tools library was not loaded, or did not finalize: $(cat "$T/tool.err")"
+test "$n" -ge 4 || fail "the Kokkos Tools library saw $n KokkosBlas regions, not the checked call and the 3 timed ones"
+echo "ok   a Kokkos Tools library sees every call: $n KokkosBlas regions, watched or not"
 
 # --star: the instances' calls, passed on with their rows.
 if level1/double/bmb_ddot --star -t 1 -x 0 -i 1 -w 0 -v 8 >"$T/star.txt" 2>"$T/star.err"; then
