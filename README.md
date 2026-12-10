@@ -50,7 +50,7 @@ bmb_dgemm -m 512:2048
 
 ```
 $ bmb_dgemm -m 512:2048
-# blas-microbenchmark 1.11.0
+# blas-microbenchmark 1.12.0
 # backend: openblas (OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64)
 # kernels: Haswell
 # verified: every point, against a reference, before it was timed
@@ -58,7 +58,7 @@ $ bmb_dgemm -m 512:2048
 # cpu: Intel(R) Core(TM) Ultra 7 155U (14 logical CPUs, 1 NUMA node)
 # caches: L1d 48K, L1i 64K, L2 2M, L3 12M
 # os: Linux 6.6.87.1-microsoft-standard-WSL2 x86_64
-# date: 2026-12-06T08:24:07Z
+# date: 2026-12-10T10:38:46Z
 # affinity: CPUs 0-13
 # command: bmb_dgemm -m 512:2048
 # run: 0.2 s and 1 call of warm-up, 10 samples, batch size chosen per point, hot cache
@@ -67,9 +67,9 @@ $ bmb_dgemm -m 512:2048
 # compiler: gcc 13.3.0, CFLAGS -g -O2 -fopenmp
 # routine: dgemm
 Thread count    Matrix dim1 (M=K)   Matrix dim2 (N)     time [s]        GFLOP/s       median [s]      IQR [%]
-1               512                 512                 0.004184666     64.147        0.004259857     2.4
-1               1024                1024                0.035522333     60.454        0.036613555     3.3
-1               2048                2048                0.289353434     59.373        0.293347823     1.7
+1               512                 512                 0.004973126     53.977        0.005189585     4.6
+1               1024                1024                0.042800666     50.174        0.045967357     4.6
+1               2048                2048                0.332026934     51.742        0.362335384     7.8
 ```
 
 Every benchmark takes the same options (a routine refuses an argument it
