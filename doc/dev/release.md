@@ -76,7 +76,9 @@ routine waits for the next minor.
    `man/site/first-run.html`. If the report's look changed,
    redo `doc/images` (see [The README's images](report.md#the-readmes-images)).
 4. **Check**: `make distcheck`, and the browser tests in Firefox
-   (`BMB_BROWSER=firefox make check`); commit, push the branch, open the
+   (`BMB_BROWSER=firefox make check`; a Firefox snap reads only the home
+   directory, so run it from a build there, with `TMPDIR` there too,
+   where geckodriver makes its profile); commit, push the branch, open the
    pull request, and merge it once every required check passes.
 5. **Tag and publish**, from the merged `main`:
 
