@@ -23,7 +23,9 @@ releases with the same major version can be compared and read by the same
   syr, her, syr2 and her2, in either storage order, row-major given to
   KokkosBlas as row-major. Its trmm ignores `--diag U`
   (kokkos/kokkos-kernels#3432, reported from here), which `--verify`
-  stops on.
+  stops on; so does its gemm of one column of B and C, row-major and
+  padded (`-M 1 --ld-pad`), which it takes as contiguous
+  (kokkos/kokkos-kernels#3442, reported from here, #413).
   `--version` and every result give both versions, the execution space,
   and the library it hands its calls to, if any. `KOKKOS_NUM_THREADS` is
   recorded with the other thread variables.

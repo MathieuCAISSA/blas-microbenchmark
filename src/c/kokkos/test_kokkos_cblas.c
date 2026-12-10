@@ -135,6 +135,23 @@ int main(void)
               "dgemm, one column: alpha A b, as a GEMV gives it");
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, 3, 3, 3, 0.0, a, 3, a, 3, 3.0, c1, 3);
         check(same(c1[0], 3.0) && same(c1[4], 15.0) && same(c1[8], 27.0), "dgemm, alpha 0: C scaled by beta alone");
+
+        /* The same column padded, its elements 2 apart (#413): right in
+         * the kernel forced, which takes it through GEMM. KokkosBlas::gemm
+         * takes it as contiguous and gets it wrong
+         * (kokkos/kokkos-kernels#3442), which test_bmb_verify holds to
+         * --verify's message (bmb_known_wrong). */
+        const char *native = getenv("BMB_KOKKOS_NATIVE");
+
+        if (native != NULL && strcmp(native, "1") == 0) {
+            const double bp[6] = {1, 9, -1, 9, 2, 9};
+            double cp[6] = {0, 7, 0, 7, 0, 7};
+
+            cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 3, 1, 3, 2.0, a, 3, bp, 2, 0.0, cp, 2);
+            check(same(cp[0], 2 * (1 - 2 + 6)) && same(cp[2], 2 * (4 - 5 + 12)) && same(cp[4], 2 * (7 - 8 + 18)) &&
+                      same(cp[1], 7.0) && same(cp[3], 7.0) && same(cp[5], 7.0),
+                  "dgemm, one padded column: alpha A b, the padding left alone");
+        }
     }
 
     /* The path a call takes (#370), watched. Without a TPL, the kernel;

@@ -81,22 +81,50 @@ bmb_known_wrong() {
     # every version so far, 5.3.1 the latest. Its own kernel's bug: with a
     # TPL, every trmm goes to the library (#370), which gets it right,
     # unless BMB_KOKKOS_NATIVE=1 runs the kernel there too (#380).
+    # Its gemm of one column of B and C, NN, takes that column as a
+    # contiguous vector, which in a padded row-major matrix it is not
+    # (kokkos/kokkos-kernels#3442, reported from here, #413): in every
+    # version so far, with a TPL or not, since KokkosBlas::gemm does it
+    # before either; not under BMB_KOKKOS_NATIVE=1, whose bmb_kk::gemm
+    # takes only a contiguous column so. One column: a -M sweep that
+    # holds 1, or no -M and an -m that does.
     case $kw_backend in
         "kokkos-kernels (Kokkos Kernels "*)
-            case $kw_r in ?trmm) ;; *) return 0 ;; esac
-            case $kw_backend in
-                *", no TPL)") ;;
-                *) [ "${BMB_KOKKOS_NATIVE:-}" = 1 ] || return 0 ;;
-            esac
-            kw_diag=N
+            case $kw_r in ?trmm | ?gemm) ;; *) return 0 ;; esac
+            kw_diag=N kw_trans=NN kw_layout=row kw_pad=0 kw_m='' kw_n=''
             while [ $# -gt 0 ]; do
                 case $1 in
                     --diag=*) kw_diag=${1#--diag=} ;;
                     --diag) kw_diag=$2; shift ;;
+                    --trans=*) kw_trans=${1#--trans=} ;;
+                    --trans) kw_trans=$2; shift ;;
+                    --layout=*) kw_layout=${1#--layout=} ;;
+                    --layout | -L) kw_layout=$2; shift ;;
+                    --ld-pad=*) kw_pad=${1#--ld-pad=} ;;
+                    --ld-pad | -p) kw_pad=$2; shift ;;
+                    --matrix-dim1=*) kw_m=${1#--matrix-dim1=} ;;
+                    --matrix-dim1 | -m) kw_m=$2; shift ;;
+                    --matrix-dim2=*) kw_n=${1#--matrix-dim2=} ;;
+                    --matrix-dim2 | -M) kw_n=$2; shift ;;
                 esac
                 shift
             done
-            case $kw_diag in [Uu]) echo "Wrong result: " ;; esac
+            case $kw_r in
+                ?trmm)
+                    case $kw_backend in
+                        *", no TPL)") ;;
+                        *) [ "${BMB_KOKKOS_NATIVE:-}" = 1 ] || return 0 ;;
+                    esac
+                    case $kw_diag in [Uu]) echo "Wrong result: " ;; esac
+                    ;;
+                ?gemm)
+                    [ "${BMB_KOKKOS_NATIVE:-}" != 1 ] || return 0
+                    [ "$kw_layout$kw_trans" = rowNN ] && [ "$kw_pad" -gt 0 ] || return 0
+                    case ,${kw_n:-$kw_m}, in
+                        *,1,* | *,1:*) echo "Wrong result: " ;;
+                    esac
+                    ;;
+            esac
             return 0
             ;;
     esac
