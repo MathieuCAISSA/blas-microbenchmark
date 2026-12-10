@@ -279,7 +279,12 @@ reference BLAS, and the benchmark sources do not change:
   its TPL path takes too, so row-major is what a Kokkos code with
   row-major data gets, on both paths. Its trmm ignores `--diag U`
   (kokkos/kokkos-kernels#3432, reported from here), which
-  `bmb_known_wrong` holds `--verify` to catch.
+  `bmb_known_wrong` holds `--verify` to catch. Its gemm of one column
+  of B and C takes a GEMV over that column as a contiguous vector, which
+  in a padded `LayoutRight` view it is not: wrong, with a TPL or not, as
+  `KokkosBlas::gemm` does it before either (kokkos/kokkos-kernels#3442,
+  reported from here, #413), and declared the same way. `bmb_kk::gemm`
+  takes only a contiguous column so, the fix suggested upstream.
 - **Threads.** Kokkos starts on the first `bmb_threads_set()`, in the
   process that measures, after `--star`'s fork, outside the timing. Each
   point's calls run on a `Kokkos::OpenMP` instance of exactly its count,

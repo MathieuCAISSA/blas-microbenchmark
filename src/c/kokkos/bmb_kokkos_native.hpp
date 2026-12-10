@@ -213,7 +213,11 @@ void syr2(const Space &space, const char trans[], const char uplo[], typename AV
 
 /* KokkosBlas::gemm scales C alone where alpha is 0 or K is, and takes a
  * GEMV for one column of B and C: so does this one, through the two
- * above. */
+ * above. That column taken as a contiguous vector, only where it is one:
+ * KokkosBlas::gemm takes it so in a padded row-major matrix too, whose
+ * column's elements are ld apart, and gets it wrong
+ * (kokkos/kokkos-kernels#3442, reported from here, #413); a padded column
+ * goes through GEMM, the fix suggested there. */
 template <class AV, class BV, class CV>
 void gemm(const Space &space, const char transA[], const char transB[], typename AV::const_value_type &alpha,
           const AV &a, const BV &b, typename CV::const_value_type &beta, const CV &c)
@@ -229,7 +233,8 @@ void gemm(const Space &space, const char transA[], const char transB[], typename
         scal(space, c, beta, c);
         return;
     }
-    if (std::tolower(transA[0]) == 'n' && std::tolower(transB[0]) == 'n' && b.extent(1) == 1) {
+    if (std::tolower(transA[0]) == 'n' && std::tolower(transB[0]) == 'n' && b.extent(1) == 1 &&
+        b.span_is_contiguous() && c.span_is_contiguous()) {
         using BVec = Kokkos::View<typename BV::value_type *, typename BV::array_layout, Space, Unmanaged>;
         using CVec = Kokkos::View<typename CV::value_type *, typename CV::array_layout, Space, Unmanaged>;
 
