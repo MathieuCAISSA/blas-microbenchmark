@@ -1517,7 +1517,8 @@ makes MKL use them all on a small problem too (THREADS).
 .TP
 Kokkos Kernels
 .BR KOKKOS_NUM_THREADS ,
-.B OMP_NUM_THREADS
+.BR OMP_NUM_THREADS ;
+none when Kokkos has no OpenMP, which runs on one thread.
 .TP
 FlexiBLAS
 those of the library it loaded, as above; none for Netlib.
@@ -1553,7 +1554,8 @@ Kokkos Kernels' public interface cannot do it; its dispatch classes,
 which are not that interface, can, and
 .B configure
 checks they have the shape the benchmarks call.
-Where they do not, the variable is refused, exit 1.
+Where they do not, the variable is refused, exit 1, before anything
+is printed; so is any value other than 1, 0 or empty.
 .PP
 .BR NO_COLOR ,
 when set and not empty, turns off the colours of warnings and errors,

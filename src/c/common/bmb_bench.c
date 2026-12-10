@@ -1598,8 +1598,7 @@ int bmb_benchmark_main(int argc, char *argv[], const bmb_benchmark_t *bench)
         bmb_log_warning(advice);
     }
     bmb_threads_check_usable(&opts, bmb_machine()->usable_cpus);
-    /* Under --star, an instance is one thread. */
-    if (!opts.star && bmb_threads_can_run(&opts) != 0) {
+    if (bmb_threads_can_run(&opts) != 0) {
         bmb_options_free(&opts);
         return EXIT_FAILURE;
     }

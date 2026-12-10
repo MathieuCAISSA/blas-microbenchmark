@@ -14,6 +14,10 @@ extern "C" {
  * run on one thread. */
 int bmb_kokkos_check_threads(unsigned int most);
 
+/* Before anything is printed, whether BMB_KOKKOS_NATIVE asks for what
+ * this build can do (#380, #415): 0, or -1 with a message. */
+int bmb_kokkos_check_native(void);
+
 /* The threads the next calls take. Kokkos is started on the first call,
  * outside the timing, and finalized at exit. */
 void bmb_kokkos_set_threads(unsigned int count);
