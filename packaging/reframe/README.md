@@ -49,7 +49,7 @@ For `bmb_build_run`, the fixture's own variables, set as
 
 | Variable | Default | |
 |---|---|---|
-| `version` | 1.12.0 | the release to download, checked against its `SHA256SUMS` |
+| `version` | 1.12.1 | the release to download, checked against its `SHA256SUMS` |
 | `tarball` | the release's | a URL or a path to take it from instead, unchecked |
 | `blas_backend` | `auto` | `--with-blas-backend`; `aocl` and `mkl` need a `version` from 1.5.0 on, and the library found (`AOCL_ROOT`, `MKLROOT`, or `configure_options`); `kokkos-kernels` a `version` from 1.12.0 on, and Kokkos Kernels 5.x found: a module or `spack load kokkos-kernels` (`KOKKOS_KERNELS_ROOT`, `KOKKOS_ROOT`), or `configure_options=KokkosKernels_ROOT=DIR,Kokkos_ROOT=DIR` |
 | `configure_options` | none | more `configure` options, comma-separated |

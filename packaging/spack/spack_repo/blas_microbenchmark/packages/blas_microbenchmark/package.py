@@ -34,7 +34,7 @@ class BlasMicrobenchmark(AutotoolsPackage):
     compare libraries."""
 
     homepage = "https://mathieucaissa.github.io/blas-microbenchmark/"
-    url = "https://github.com/MathieuCAISSA/blas-microbenchmark/releases/download/v1.12.0/blas-microbenchmark-1.12.0.tar.gz"
+    url = "https://github.com/MathieuCAISSA/blas-microbenchmark/releases/download/v1.12.1/blas-microbenchmark-1.12.1.tar.gz"
     git = "https://github.com/MathieuCAISSA/blas-microbenchmark.git"
 
     maintainers("MathieuCAISSA")
@@ -42,6 +42,7 @@ class BlasMicrobenchmark(AutotoolsPackage):
     license("Apache-2.0")
 
     version("main", branch="main")
+    version("1.12.1", sha256="fdb4d3508fcb5584d35460ee0ac3ea1d9453a805360e98a93c4206ffe74ff420")
     version("1.12.0", sha256="2a2c8c4e25a0a4a49cd5ce5eec22ce9ab28cdc9c50a6c7bcb98df8a7b3b1c04b")
     version("1.11.0", sha256="1733d70ae7eedacc2d8dca5cb345a80378d66517d19bbaf36c4d23af66d5f5cb")
     version("1.10.1", sha256="e147850e2b4f9346bec3ee0a3f85fad35b40fb23635f93c36dcb8821f5f78108")
