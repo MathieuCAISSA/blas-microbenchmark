@@ -377,7 +377,7 @@ int bmb_star_start(unsigned int instances, const int *cpus)
     bmb_star_shm_size = sizeof(*bmb_star_shm) + instances * sizeof(double);
     bmb_star_shm = mmap(NULL, bmb_star_shm_size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (bmb_star_shm == MAP_FAILED || pipe(bmb_star_pipe) != 0) { /* GCOVR_EXCL_BR_LINE: a page or a pipe, only out of memory or file descriptors */
-        if (bmb_star_shm == MAP_FAILED) { /* GCOVR_EXCL_BR_LINE: out of memory */
+        if (bmb_star_shm == MAP_FAILED) { /* GCOVR_EXCL_LINE: out of memory */
             bmb_star_shm = NULL; /* GCOVR_EXCL_LINE: out of memory */
         }
         bmb_log_error("--star: the instances could not be set up (out of memory or file descriptors)."); /* GCOVR_EXCL_LINE: a page or a pipe, only out of memory or file descriptors */
