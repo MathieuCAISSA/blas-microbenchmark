@@ -16,11 +16,19 @@
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
+#include <limits.h>
 #endif
 
 #include "bmb_bench.h"
 #include "bmb_log.h"
 #include "bmb_star.h"
+
+#if defined(__linux__)
+/* A row goes through the pipe in one write of at most PIPE_BUF bytes,
+ * which the kernel never splits nor interleaves with another instance's,
+ * so bmb_star_wait() reads it whole. */
+_Static_assert(sizeof(bmb_result_row_t) <= PIPE_BUF, "a result row must fit in one atomic pipe write");
+#endif
 
 /* Marks the CPUs of a Linux CPU list ("0-3,8") below max in set. 0, or
  * -1 when it is not one. */
@@ -104,8 +112,8 @@ int bmb_star_cpus_at(const char *root, const char *allowed, int *cpus, int max)
         if (sched_getaffinity(0, sizeof(set), &set) != 0) { /* GCOVR_EXCL_BR_LINE: the calling process's own affinity can always be read */
             return 0; /* GCOVR_EXCL_LINE: the calling process's own affinity can always be read */
         }
-        for (c = 0; c < BMB_STAR_MAX && c < CPU_SETSIZE; c++) {
-            in[c] = CPU_ISSET(c, &set) ? 1 : 0;
+        for (c = 0; c < BMB_STAR_MAX && c < CPU_SETSIZE; c++) { /* GCOVR_EXCL_BR_LINE: CPU_SETSIZE is 1024 in glibc, as BMB_STAR_MAX is */
+            in[c] = CPU_ISSET(c, &set) ? 1 : 0; /* GCOVR_EXCL_BR_LINE: CPU_ISSET's own bound check, c being below CPU_SETSIZE */
         }
 #else
         return 0;
@@ -163,7 +171,7 @@ void bmb_star_describe(const int *cpus, int count, char *buf, size_t size)
             w = snprintf(buf + at, size - at, "%s%d%s%d", i == 0 ? "" : ",", cpus[i],
                          j == i + 1 ? "," : "-", cpus[j]);
         }
-        if (w < 0 || (size_t) w >= size - at) {
+        if (w < 0 || (size_t) w >= size - at) { /* GCOVR_EXCL_BR_LINE: snprintf does not fail on these formats, w < 0 never holds */
             buf[at] = '\0';
             return;
         }
@@ -305,11 +313,11 @@ int bmb_star_exit_code(int status)
 #if defined(__linux__)
 static void bmb_star_release(void)
 {
-    if (bmb_star_shm != NULL) {
+    if (bmb_star_shm != NULL) { /* GCOVR_EXCL_BR_LINE: unmapped only after a start that failed, out of memory or descriptors */
         munmap(bmb_star_shm, bmb_star_shm_size);
     }
     bmb_star_shm = NULL;
-    if (bmb_star_pipe[0] >= 0) {
+    if (bmb_star_pipe[0] >= 0) { /* GCOVR_EXCL_BR_LINE: closed only after a start that failed, out of memory or descriptors */
         close(bmb_star_pipe[0]);
     }
     if (bmb_star_pipe[1] >= 0) { /* GCOVR_EXCL_BR_LINE: open only after a start that failed, out of memory, descriptors or processes */
@@ -351,7 +359,7 @@ static int bmb_star_enter(unsigned int i, pid_t parent)
         _exit(EXIT_FAILURE); /* GCOVR_EXCL_LINE: only when the calling process died during fork() */
     }
     CPU_ZERO(&set);
-    CPU_SET(bmb_star_on[i], &set);
+    CPU_SET(bmb_star_on[i], &set); /* GCOVR_EXCL_BR_LINE: CPU_SET's own bound check, the CPU coming from this process's affinity */
     if (sched_setaffinity(0, sizeof(set), &set) != 0) { /* GCOVR_EXCL_BR_LINE: the CPUs come from this process's own affinity */
         snprintf(msg, sizeof(msg), "--star: instance %u could not be pinned to CPU %d.", i, bmb_star_on[i]); /* GCOVR_EXCL_LINE: the CPUs come from this process's own affinity */
         bmb_log_error(msg); /* GCOVR_EXCL_LINE: the CPUs come from this process's own affinity */
@@ -425,7 +433,7 @@ static int bmb_star_ended(unsigned int i, int wstatus, int stopping)
 {
     char msg[160];
 
-    if (WIFEXITED(wstatus) && atomic_load_explicit(&bmb_star_shm->finished, memory_order_acquire) > 0) {
+    if (WIFEXITED(wstatus) && atomic_load_explicit(&bmb_star_shm->finished, memory_order_acquire) > 0) { /* GCOVR_EXCL_BR_LINE: an instance exits before the end only by an exit() in the library */
         switch (WEXITSTATUS(wstatus)) {
         case EXIT_SUCCESS:
             return 0;
@@ -461,10 +469,10 @@ int bmb_star_wait(int (*on_row)(const bmb_result_row_t *row, void *arg), void *a
     int stopping = 0;
     int status = 0;
 
-    while (reading || live > 0) {
+    while (reading || live > 0) { /* GCOVR_EXCL_BR_LINE: the pipe ends when every instance has, and the loop below then reaps them all at once */
         unsigned int i;
 
-        if (reading) {
+        if (reading) { /* GCOVR_EXCL_BR_LINE: the pipe ends when every instance has, and the loop below then reaps them all at once */
             struct pollfd pfd;
 
             pfd.fd = bmb_star_pipe[0];
@@ -475,7 +483,7 @@ int bmb_star_wait(int (*on_row)(const bmb_result_row_t *row, void *arg), void *a
 
                 if (n > 0) {
                     got += (size_t) n;
-                    if (got == sizeof(row)) {
+                    if (got == sizeof(row)) { /* GCOVR_EXCL_BR_LINE: a row is written whole, below PIPE_BUF, so it is read whole */
                         got = 0;
                         if (on_row(&row, arg) != 0 && status == 0) { /* GCOVR_EXCL_BR_LINE: on_row fails only out of memory, excluded where it does */
                             status = -1; /* GCOVR_EXCL_LINE: on_row fails only out of memory, excluded where it does */
