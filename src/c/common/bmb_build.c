@@ -210,7 +210,7 @@ const char *bmb_build_path(unsigned int paths)
     static char name[128];
     const char *tpl = bmb_kokkos_tpl();
 
-    if (tpl == NULL) {
+    if (tpl == NULL) { /* GCOVR_EXCL_BR_LINE: a TPL's name, in the kokkos-kernels job's tpl-blas leg, which no coverage job is */
         tpl = "a TPL";
     }
     if (paths == (BMB_BUILD_PATH_NATIVE | BMB_BUILD_PATH_TPL)) { /* GCOVR_EXCL_BR_LINE: a TPL's paths, in the kokkos-kernels job's tpl-blas leg, which no coverage job is */

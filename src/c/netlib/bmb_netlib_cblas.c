@@ -340,7 +340,7 @@ static char bmb_side_flipped(const CBLAS_SIDE s)
  * place: twice gives it back exactly. */
 static void bmb_conj_f(float *x, const int n, const int inc)
 {
-    const size_t step = 2 * (size_t) (inc < 0 ? -inc : inc);
+    const size_t step = 2 * (size_t) (inc < 0 ? -inc : inc); /* GCOVR_EXCL_BR_LINE: every benchmark passes an increment of 1 */
     int i;
 
     for (i = 0; i < n; i++) {
@@ -350,7 +350,7 @@ static void bmb_conj_f(float *x, const int n, const int inc)
 
 static void bmb_conj_d(double *x, const int n, const int inc)
 {
-    const size_t step = 2 * (size_t) (inc < 0 ? -inc : inc);
+    const size_t step = 2 * (size_t) (inc < 0 ? -inc : inc); /* GCOVR_EXCL_BR_LINE: every benchmark passes an increment of 1 */
     int i;
 
     for (i = 0; i < n; i++) {

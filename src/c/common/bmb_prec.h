@@ -134,11 +134,33 @@ typedef double bmb_real_t;
 /* The CBLAS value of a routine's argument (#221), from the letter
  * bmb_bench_trans() and the others give; kept in an int, as the order is,
  * since the enums' names differ between libraries. BMB_TRANS_LETTERS: the
- * letters --trans takes in this precision, C only for a complex one. */
-#define BMB_CBLAS_TRANS(c) ((c) == 'N' ? CblasNoTrans : (c) == 'T' ? CblasTrans : CblasConjTrans)
-#define BMB_CBLAS_UPLO(c) ((c) == 'U' ? CblasUpper : CblasLower)
-#define BMB_CBLAS_SIDE(c) ((c) == 'L' ? CblasLeft : CblasRight)
-#define BMB_CBLAS_DIAG(c) ((c) == 'N' ? CblasNonUnit : CblasUnit)
+ * letters --trans takes in this precision, C only for a complex one.
+ * Functions rather than expressions (#425): a routine passes some letters
+ * only, and coverage counted the others' branches against each call. */
+static inline int bmb_cblas_trans(char c)
+{
+    return c == 'N' ? CblasNoTrans : c == 'T' ? CblasTrans : CblasConjTrans;
+}
+
+static inline int bmb_cblas_uplo(char c)
+{
+    return c == 'U' ? CblasUpper : CblasLower;
+}
+
+static inline int bmb_cblas_side(char c)
+{
+    return c == 'L' ? CblasLeft : CblasRight;
+}
+
+static inline int bmb_cblas_diag(char c)
+{
+    return c == 'N' ? CblasNonUnit : CblasUnit;
+}
+
+#define BMB_CBLAS_TRANS(c) bmb_cblas_trans(c)
+#define BMB_CBLAS_UPLO(c) bmb_cblas_uplo(c)
+#define BMB_CBLAS_SIDE(c) bmb_cblas_side(c)
+#define BMB_CBLAS_DIAG(c) bmb_cblas_diag(c)
 #if BMB_COMPLEX
 #define BMB_TRANS_LETTERS "NTC"
 #else
@@ -147,7 +169,12 @@ typedef double bmb_real_t;
 
 /* --verify's shape for a full matrix op() takes: as it is, transposed
  * or conjugate-transposed (bmb_verify.h). */
-#define BMB_VERIFY_OP(c) ((c) == 'N' ? BMB_VERIFY_FULL : (c) == 'T' ? BMB_VERIFY_FULL_T : BMB_VERIFY_FULL_H)
+static inline bmb_verify_shape_t bmb_verify_op(char c)
+{
+    return c == 'N' ? BMB_VERIFY_FULL : c == 'T' ? BMB_VERIFY_FULL_T : BMB_VERIFY_FULL_H;
+}
+
+#define BMB_VERIFY_OP(c) bmb_verify_op(c)
 
 /* And for a triangular one: its triangle, op() and diagonal (#222). */
 #define BMB_VERIFY_TRI(uplo, trans, diag)                                                  \
@@ -417,9 +444,9 @@ static inline void bmb_scale(double *want, const bmb_real_t *al, const double *y
 static inline double bmb_abs(const bmb_real_t *al)
 {
 #if BMB_COMPLEX
-    return (al[0] < 0 ? -al[0] : al[0]) + (al[1] < 0 ? -al[1] : al[1]);
+    return (al[0] < 0 ? -al[0] : al[0]) + (al[1] < 0 ? -al[1] : al[1]); /* GCOVR_EXCL_BR_LINE: every routine's alpha and beta have a positive real part */
 #else
-    return al[0] < 0 ? -al[0] : al[0];
+    return al[0] < 0 ? -al[0] : al[0]; /* GCOVR_EXCL_BR_LINE: every routine's alpha and beta have a positive real part */
 #endif
 }
 
