@@ -7,7 +7,23 @@ Versions follow [semantic versioning](https://semver.org/): results from
 releases with the same major version can be compared and read by the same
 `bmb_report`.
 
-## [Unreleased]
+## [1.12.1] - 2026-12-11
+
+### Changed
+- The tests check more (#421, #423, #425):
+  - GEMM with one column of B and C, column-major too, on every library;
+  - a matrix too large for `size_t` refused whichever of A, B and C it
+    is: zgemm's C, zgemmt's B with `--ld-pad`, a batch's B and C;
+  - `BMB_COUNTS` empty or `0`, measured as without it, and with
+    `--batch-mode`;
+  - `--star` on one core;
+  - `--input`'s messages;
+  - Kokkos Kernels' layer: a K of 0, one column column-major, no
+    element, `BMB_KOKKOS_NATIVE` empty.
+- The coverage report leaves out C++'s exception edges, which counted
+  every line of `src/c/kokkos` that calls Kokkos as partly untested
+  (#421). Every branch left in the project is tested, or excluded where
+  it is with the reason no test can reach it: Codecov reads 100%.
 
 ## [1.12.0] - 2026-12-10
 
@@ -701,7 +717,7 @@ releases with the same major version can be compared and read by the same
   with text, CSV and JSON output.
 - OpenBLAS, BLIS, NVPL and ArmPL backends.
 
-[Unreleased]: https://github.com/MathieuCAISSA/blas-microbenchmark/compare/v1.12.0...HEAD
+[1.12.1]: https://github.com/MathieuCAISSA/blas-microbenchmark/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/MathieuCAISSA/blas-microbenchmark/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/MathieuCAISSA/blas-microbenchmark/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/MathieuCAISSA/blas-microbenchmark/compare/v1.10.0...v1.10.1
