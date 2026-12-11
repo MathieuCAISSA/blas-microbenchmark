@@ -62,6 +62,9 @@ int main(void)
         ys[i] = (float) y[i];
     }
 
+    /* No instance before the first point (#421). */
+    check(bmb_kokkos_concurrency() == 0, "concurrency: 0 before Kokkos starts");
+
 #if defined(BMB_ONE_THREAD)
     check(bmb_kokkos_check_threads(4) == -1 && bmb_kokkos_check_threads(1) == 0,
           "a Kokkos without OpenMP: four threads refused, one taken");
@@ -98,6 +101,10 @@ int main(void)
 
         check(cblas_idamax(6, v, 1) == 1 && cblas_isamax(3, xs, 1) == 0,
               "idamax: 0-based, the first of the equal largest (-4, 4, -4), at 1");
+        /* No element (#421): iamax 0, as BLAS gives it, and swap nothing. */
+        check(cblas_idamax(0, v, 1) == 0, "idamax: no element, 0");
+        cblas_dswap(0, x, 1, y, 1);
+        check(same(x[0], -3.0) && same(y[0], -2.0), "dswap: no element, nothing swapped");
     }
     /* dotc: (1 - i)(2 + 3i) + (2 + i)(1 - i) = 5 + i + 3 - i = 8. */
     {
@@ -135,6 +142,15 @@ int main(void)
               "dgemm, one column: alpha A b, as a GEMV gives it");
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, 3, 3, 3, 0.0, a, 3, a, 3, 3.0, c1, 3);
         check(same(c1[0], 3.0) && same(c1[4], 15.0) && same(c1[8], 27.0), "dgemm, alpha 0: C scaled by beta alone");
+
+        /* K of 0, which scales C alone too, and one column column-major,
+         * a GEMV of a LayoutLeft matrix (#421). */
+        cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, 3, 3, 0, 2.0, a, 3, a, 3, 2.0, c1, 3);
+        check(same(c1[0], 6.0) && same(c1[4], 30.0) && same(c1[8], 54.0), "dgemm, K 0: C scaled by beta alone");
+        c[0] = c[1] = c[2] = 0.0;
+        cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, 3, 1, 3, 2.0, a, 3, b, 3, 0.0, c, 3);
+        check(same(c[0], 2 * (1 - 4 + 14)) && same(c[1], 2 * (2 - 5 + 16)) && same(c[2], 2 * (3 - 6 + 18)),
+              "dgemm, one column, column-major: alpha A b");
 
         /* The same column padded, its elements 2 apart (#413): right in
          * the kernel forced, which takes it through GEMM. KokkosBlas::gemm
@@ -184,6 +200,15 @@ int main(void)
         (void) cblas_ddot(N, x, 1, y, 1);
         cblas_zher(CblasRowMajor, CblasUpper, 2, 1.0, z, 1, a, 2);
         check(bmb_kokkos_watch(0) == (tpl | BMB_KOKKOS_NATIVE), "watch: two calls, both their paths");
+        /* Started twice (#421): the second start only clears what was
+         * seen, and one stop ends it. */
+        bmb_kokkos_watch(1);
+        cblas_zher(CblasRowMajor, CblasUpper, 2, 1.0, z, 1, a, 2);
+        bmb_kokkos_watch(1);
+        (void) cblas_ddot(N, x, 1, y, 1);
+        check(bmb_kokkos_watch(0) == tpl, "watch: started twice, the calls since the second");
+        (void) cblas_ddot(N, x, 1, y, 1);
+        check(bmb_kokkos_watch(0) == 0, "watch: stopped once, stopped");
         printf("     TPL: %s\n", bmb_kokkos_tpl() != NULL ? bmb_kokkos_tpl() : "none");
     }
 
