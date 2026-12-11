@@ -199,7 +199,11 @@ failing the job when Codecov is down. `.github/codecov.yml` keeps its
 statuses informational and its pull request comments off. Codecov's
 figure was lower than gcovr's for the same report (87% against 92.5% of
 lines, at 1.5.0): it counts a line where only some branches were taken
-as partial, not covered.
+as partial, not covered. gcov gives every C++ call that may throw an
+exception edge, which no test takes: before gcovr was run with
+`--exclude-throw-branches` (#421), they made most lines of
+`src/c/kokkos` partial, 44.8% for `bmb_kokkos_native.hpp` with every
+line run. The C code has none.
 
 The project's answers to the [OpenSSF Best Practices](https://www.bestpractices.dev/projects/15515)
 criteria, which the README's badge shows (passing, at 1.5.0), are kept

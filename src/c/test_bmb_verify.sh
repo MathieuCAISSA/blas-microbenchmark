@@ -169,7 +169,7 @@ for b in level1/*/bmb_* level2/*/bmb_* level3/*/bmb_*; do
 done
 test "$n" -eq "$(grep -c '^[a-z]' "${srcdir:-.}/routines.txt")" || fail "$n benchmarks found, not the routines of routines.txt"
 # GEMM of one column of B and C (#413), which a library can take as a
-# GEMV: row-major, padded or not, and column-major padded, where that
+# GEMV: row-major and column-major, padded or not, where that
 # column's elements are ld apart or not. Kokkos Kernels gets the padded
 # row-major one wrong (bmb_known_wrong).
 g=0
@@ -177,7 +177,7 @@ for b in level3/*/bmb_?gemm; do
     [ -f "$b" ] && [ -x "$b" ] || continue
     r=${b##*/bmb_}
     bmb_missing "$r" && continue
-    for lo in "--layout row" "--layout row --ld-pad 3" "--layout col --ld-pad 3"; do
+    for lo in "--layout row" "--layout row --ld-pad 3" "--layout col" "--layout col --ld-pad 3"; do
         # shellcheck disable=SC2086 # options, split on purpose
         known=$(bmb_known_wrong "$b" "$r" $lo -M 1)
         rc=0

@@ -123,6 +123,10 @@ for v in yes true 2; do
     test ! -s "$T/value.out" || fail "BMB_KOKKOS_NATIVE=$v refused after printing: $(cat "$T/value.out")"
 done
 echo "ok   BMB_KOKKOS_NATIVE=yes, true or 2 refused, said so, before anything printed"
+# Set and empty (#421): as unset, the build's path.
+p=$(BMB_KOKKOS_NATIVE='' path level1/double/bmb_ddot -v 8)
+test "$p" = "$via" || fail "BMB_KOKKOS_NATIVE empty: '$p' recorded, '$via' expected"
+echo "ok   BMB_KOKKOS_NATIVE empty: the build's path, $p"
 
 # A profiler loaded with KOKKOS_TOOLS_LIBS: the regions of the watched
 # call passed on to it, and its callbacks given back for the timed ones.

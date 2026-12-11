@@ -925,12 +925,14 @@ jobs:
           BMB_KOKKOS_NATIVE=1 make -C build/src/c/common check-TESTS TESTS=test_kokkos_cblas
 
       # The tests' own code is left out (test_*, and the fuzz targets'
-      # fuzz_*): what matters is what they reach.
+      # fuzz_*): what matters is what they reach. So are the exception
+      # edges gcov gives every C++ call that may throw (#421): no test
+      # takes them, and they made each such line of src/c/kokkos partial.
       - name: Coverage report
         run: |
           cd build
           mkdir -p coverage
-          gcovr --root .. src --exclude '.*/(test|fuzz)_[^/]*$' \
+          gcovr --root .. src --exclude '.*/(test|fuzz)_[^/]*$' --exclude-throw-branches \
             --txt coverage/summary.txt \
             --html-details coverage/index.html \
             --lcov coverage/coverage.lcov \

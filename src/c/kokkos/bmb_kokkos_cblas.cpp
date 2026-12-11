@@ -91,7 +91,7 @@ namespace {
 void bmb_finalize()
 {
     bmb_space.reset();
-    if (Kokkos::is_initialized() && !Kokkos::is_finalized()) {
+    if (Kokkos::is_initialized() && !Kokkos::is_finalized()) { /* GCOVR_EXCL_BR_LINE: registered once Kokkos started, and nothing else finalizes it */
         Kokkos::finalize();
     }
 }
@@ -105,7 +105,7 @@ void bmb_finalize()
  * results' environment line. */
 void bmb_initialize(unsigned int count)
 {
-    const unsigned int pool = count > 0 ? count : 1;
+    const unsigned int pool = count > 0 ? count : 1; /* GCOVR_EXCL_BR_LINE: a count of 0, which bmb_threads_set() never passes */
     const char *env = std::getenv("KOKKOS_NUM_THREADS");
     const std::string saved = env != nullptr ? env : "";
 
@@ -402,12 +402,12 @@ void bmb_push(const char *name)
     }
     const bool blas = std::strncmp(name, "KokkosBlas::", 12) == 0;
 
-    if (blas && bmb_region_depth > 0 && bmb_region_depth <= bmb_region_most) {
+    if (blas && bmb_region_depth > 0 && bmb_region_depth <= bmb_region_most) { /* GCOVR_EXCL_BR_LINE: more than 64 nested regions, which Kokkos Kernels never opens */
         bmb_regions[bmb_region_depth - 1].outer = true;
     }
-    if (bmb_region_depth < bmb_region_most) {
+    if (bmb_region_depth < bmb_region_most) { /* GCOVR_EXCL_BR_LINE: more than 64 nested regions, which Kokkos Kernels never opens */
         bmb_regions[bmb_region_depth] = {
-            blas ? (std::strstr(name, "[TPL_") != nullptr ? BMB_KOKKOS_TPL : BMB_KOKKOS_NATIVE) : 0u, false};
+            blas ? (std::strstr(name, "[TPL_") != nullptr ? BMB_KOKKOS_TPL : BMB_KOKKOS_NATIVE) : 0u, false}; /* GCOVR_EXCL_BR_LINE: a TPL's region, in the tpl-blas leg, which no coverage job is */
     }
     bmb_region_depth++;
 }
@@ -421,7 +421,7 @@ void bmb_pop()
         return; /* GCOVR_EXCL_LINE: a pop without its push; Kokkos pairs them */
     }
     bmb_region_depth--;
-    if (bmb_region_depth < bmb_region_most && !bmb_regions[bmb_region_depth].outer) {
+    if (bmb_region_depth < bmb_region_most && !bmb_regions[bmb_region_depth].outer) { /* GCOVR_EXCL_BR_LINE: more than 64 nested regions, which Kokkos Kernels never opens */
         bmb_paths |= bmb_regions[bmb_region_depth].path;
     }
 }
