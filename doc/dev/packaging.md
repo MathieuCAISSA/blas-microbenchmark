@@ -87,8 +87,9 @@ OpenBLAS, BLIS, AOCL-BLAS, Netlib, FlexiBLAS and MKL (NVPL and ArmPL are
 aarch64-only, and their Spack packages download the vendor's binaries),
 and for `kokkos-kernels`: `+kokkos ^kokkos-kernels +openmp ^kokkos
 +openmp`, Kokkos Kernels built from source by Spack (#372); its release
-leg builds 1.12.0, the first release with the variant (a release before
-it would be refused, "new in 1.12.0").
+leg builds the recipe's latest release, as for the others, 1.12.0 being
+the first with the variant (a release before it would be refused, "new
+in 1.12.0").
 MKL is Intel's apt package, declared to Spack as an external
 (`/opt/intel/oneapi`): Spack's own package would download Intel's
 installer, gigabytes, on every cache miss. For each, it builds and
