@@ -144,11 +144,25 @@ int main(void)
     core(12, "core_cpus_list", "11-12");
     check_cpus("11-12", BMB_STAR_MAX, "11", "a malformed core list, the CPU alone");
 
+    /* An empty core list (#423): read as none, the CPU alone. */
+    tree_file("sys/devices/system/cpu/cpu24/topology/core_cpus_list", "");
+    check_cpus("24-25", BMB_STAR_MAX, "24,25", "an empty core list, the CPU alone");
+
+    /* Lists that disagree (#423): 20 says it shares a core with 21, and 22
+     * that it shares one with 21, but not with 20. 22 is taken, as no
+     * chosen CPU is on its core, and 21, already passed over, stays so. */
+    core(20, "core_cpus_list", "20-21");
+    core(22, "core_cpus_list", "21-22");
+    check_cpus("20-22", BMB_STAR_MAX, "20,22", "core lists that disagree: the first of each");
+
     /* An affinity that is not a CPU list: none. */
     check_cpus("3-1", BMB_STAR_MAX, "", "a range backwards");
     check_cpus("a", BMB_STAR_MAX, "", "not a number");
     check_cpus("1;2", BMB_STAR_MAX, "", "a separator that is not one");
     check_cpus("", BMB_STAR_MAX, "", "an empty affinity");
+    check_cpus("-1", BMB_STAR_MAX, "", "a negative CPU");
+    /* CPUs past BMB_STAR_MAX (#423): left out, the others kept. */
+    check_cpus("1022-1030", BMB_STAR_MAX, "1022,1023", "CPUs past the most counted, left out");
 
     tree_end();
 
