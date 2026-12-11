@@ -43,7 +43,7 @@ static void bmb_log_format(FILE *stream, const char *message, const char *color)
     if (bmb_log_holding) {
         const size_t n = strlen(line);
 
-        if (bmb_log_held_len + n < sizeof(bmb_log_held)) {
+        if (bmb_log_held_len + n < sizeof(bmb_log_held)) { /* GCOVR_EXCL_BR_LINE: an instance holds the one message of its failed setup, a line */
             memcpy(bmb_log_held + bmb_log_held_len, line, n + 1);
             bmb_log_held_len += n;
         }
@@ -62,7 +62,7 @@ void bmb_log_hold(void)
 void bmb_log_release(int write)
 {
     bmb_log_holding = 0;
-    if (write && bmb_log_held_len > 0) {
+    if (write && bmb_log_held_len > 0) { /* GCOVR_EXCL_BR_LINE: the instance told to write is the one whose setup failed, which held its message */
         fputs(bmb_log_held, stderr);
     }
     bmb_log_held_len = 0;

@@ -315,8 +315,8 @@ static int bmb_verify_point(const bmb_benchmark_t *bench, void *ctx,
     /* The lowest instance that found the worst: every instance takes part,
      * those that did not find it with an index none has. */
     first = (instance < 0) ? instance
-                           : -(int) bmb_star_max(-(double) (v == worst ? instance : BMB_STAR_MAX));
-    if (v == worst && first == instance) {
+                           : -(int) bmb_star_max(-(double) (v == worst ? instance : BMB_STAR_MAX)); /* GCOVR_EXCL_BR_LINE: under --star, instances that disagree on a check of the same call on the same values */
+    if (v == worst && first == instance) { /* GCOVR_EXCL_BR_LINE: under --star, instances that disagree on a check of the same call on the same values */
         bmb_log_error(msg);
     }
     return worst;
@@ -494,9 +494,9 @@ static int bmb_run_one(const bmb_benchmark_t *bench, const bmb_options_t *opts,
     if (bmb_star_max(r != 0) != 0) {
         if (star) {
             const int me = bmb_star_instance();
-            const int first = -(int) bmb_star_max(-(double) (r != 0 ? me : BMB_STAR_MAX));
+            const int first = -(int) bmb_star_max(-(double) (r != 0 ? me : BMB_STAR_MAX)); /* GCOVR_EXCL_BR_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
 
-            bmb_log_release(r != 0 && first == me);
+            bmb_log_release(r != 0 && first == me); /* GCOVR_EXCL_BR_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
         }
         if (r == 0) { /* GCOVR_EXCL_BR_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
             bmb_operands_free(bench, &ops); /* GCOVR_EXCL_LINE: under --star, one instance failing alone; the failure library fails the same allocation in all */
@@ -1242,7 +1242,7 @@ static unsigned long long bmb_in_memory(void)
         return 0;    /* GCOVR_EXCL_LINE: Linux always has /proc/meminfo, and MemTotal in it */
     }
     while (fgets(line, sizeof(line), f) != NULL) { /* GCOVR_EXCL_BR_LINE: Linux always has /proc/meminfo, and MemTotal in it */
-        if (sscanf(line, "MemTotal: %llu kB", &kb) == 1) {
+        if (sscanf(line, "MemTotal: %llu kB", &kb) == 1) { /* GCOVR_EXCL_BR_LINE: MemTotal is /proc/meminfo's first line */
             break;
         }
     }

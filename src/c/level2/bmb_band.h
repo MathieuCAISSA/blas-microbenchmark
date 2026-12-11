@@ -40,7 +40,7 @@ static inline void bmb_band_matvec(size_t m, size_t n, size_t kl, size_t ku, cha
         const size_t lo = i > kl ? i - kl : 0;
         const size_t hi = ku < n - 1 - i ? i + ku : n - 1;
 
-        for (j = lo; j <= hi && j < n; j++) {
+        for (j = lo; j <= hi && j < n; j++) { /* GCOVR_EXCL_BR_LINE: square band matrices only: gbmv and tbsv pass m = n */
             double a;
 
             if (unit && i == j) {
@@ -57,7 +57,7 @@ static inline void bmb_band_matvec(size_t m, size_t n, size_t kl, size_t ku, cha
         }
     }
     if (unit) {
-        for (i = 0; i < m && i < n; i++) {
+        for (i = 0; i < m && i < n; i++) { /* GCOVR_EXCL_BR_LINE: square band matrices only: gbmv and tbsv pass m = n */
             y[i] += x[i];
             yabs[i] += fabs(x[i]);
         }

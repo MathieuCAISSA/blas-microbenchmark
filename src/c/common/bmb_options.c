@@ -1105,7 +1105,7 @@ void bmb_options_print_version(void)
 #if defined(BMB_BUILD_HAS_KERNELS)
     printf("Kernels: %s\n", bmb_build_kernels());
 #endif
-    printf("Integers: %u-bit (%s)\n", bmb_build_int_bits(), bmb_build_int_bits() == 64 ? "ILP64" : "LP64");
+    printf("Integers: %u-bit (%s)\n", bmb_build_int_bits(), bmb_build_int_bits() == 64 ? "ILP64" : "LP64"); /* GCOVR_EXCL_BR_LINE: only in an ILP64 build, which the ilp64 job tests and no coverage job is */
 
     /* The machine as well: CI prints this for every job, which is how one
      * finds out what each runner's CPU actually reports. */

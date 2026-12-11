@@ -173,7 +173,15 @@ known level1/double/bmb_ddot --input X="$T/x.npy" --input Y="$T/y.npy"
 known level1/single/bmb_sdot --input X="$T/x.npy" --input Y="$T/y.mtx"
 grep -q "x.npy's float64 values are rounded to the routine's single precision" "$T/err" \
     || fail "sdot: float64 values rounded without a word: $(cat "$T/err")"
-echo "ok   ddot of a float64 and a float32 .npy: 32; float64 into sdot said to be rounded"
+# Into sbgemm, where the library has it (#425): float32 rounded to bfloat16.
+if ! bmb_missing sbgemm; then
+    printf '%%%%MatrixMarket matrix array real general\n1 1\n4\n' >"$T/one.mtx"
+    level3/single/bmb_sbgemm -x 0 -w 0 -i 1 --input A="$T/y.npy" --input B="$T/one.mtx" >"$T/out" 2>"$T/err" ||
+        fail "sbgemm of a float32 .npy: $(cat "$T/err")"
+    grep -q "y.npy's float32 values are rounded to the routine's bfloat16" "$T/err" \
+        || fail "sbgemm: float32 values rounded without a word: $(cat "$T/err")"
+fi
+echo "ok   ddot of a float64 and a float32 .npy: 32; float64 into sdot, float32 into sbgemm, said to be rounded"
 
 # complex64, three zeros: its type in the input line.
 npy c.npy '<c8' '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
@@ -247,6 +255,7 @@ refused "cannot be given with it" $D -v 3 --input "X=$T/x.mtx"
 refused "cannot be given with it" level3/double/bmb_dgemm --batch-count 2 --input "A=$T/m35.mtx"
 refused "X's file makes Vector size 3, and Y's 5" $D --input "X=$T/x.mtx" --input "Y=$T/v5.mtx"
 refused "ddot has no operand A; a file can give X or Y" $D --input "A=$T/x.mtx"
+refused "dger has no operand B; a file can give A, X or Y" level2/double/bmb_dger --input "B=$T/x.mtx"
 refused "gives 2 files, and --input X 1" $D --input "X=$T/x.mtx" --input "Y=$T/y.mtx,$T/y.mtx"
 refused "given twice" $D --input "X=$T/x.mtx" --input "x=$T/x.mtx"
 refused "no file gives dgemm's Matrix dim2 (N): give B" level3/double/bmb_dgemm --input "A=$T/m35.mtx"
@@ -272,6 +281,9 @@ refused "zdotu takes complex ones" level1/complex16/bmb_zdotu --input "X=$T/v5.m
 refused "no file gives dgemm's Matrix dim1 (M): give A" level3/double/bmb_dgemm --input "B=$T/m54.mtx"
 refused "A's file makes Matrix dim3 (K) 5, and B's 4" level3/double/bmb_dgemm --input "A=$T/m35.mtx" \
     --input "B=$T/m45.mtx"
+# The same seen from A's columns (#425): B first.
+refused "B's file makes Matrix dim3 (K) 5, and A's 4" level3/double/bmb_dgemm --input "B=$T/m54.mtx" \
+    --input "A=$T/m34.mtx"
 refused "no file gives dgbmv's Matrix dim2 (K): give A" level2/double/bmb_dgbmv --input "X=$T/v5.mtx"
 # M at INT_MAX, padded by one: past the most --input takes, said so
 # before the memory it would take.

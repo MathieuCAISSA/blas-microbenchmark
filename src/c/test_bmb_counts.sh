@@ -155,7 +155,31 @@ BMB_COUNTS=1 level3/double/bmb_dgemm -m 30 -M 50 -K 7 --batch-count 5 >/dev/null
     fail "dgemm --batch-count 5 failed under BMB_COUNTS: $(cat "$T/batch.err")"
 grep -q '^counts: dgemm 30 50 K 7 flops 105000 bytes - footprint 82400$' "$T/batch.err" ||
     fail "dgemm --batch-count 5: $(grep '^counts' "$T/batch.err"), not 5 times 2*30*50*7 and (30*7 + 7*50 + 30*50)*8"
-echo "ok   a batch of five: five times one matrix's counts"
+# The same in the library's batched calls, where it has them (#425):
+# nothing is called, so no crash a mode is known for is refused first.
+for mode in group strided; do
+    rc=0
+    BMB_COUNTS=1 level3/double/bmb_dgemm -m 30 -M 50 -K 7 --batch-count 5 --batch-mode $mode >/dev/null \
+        2>"$T/batch-$mode.err" || rc=$?
+    if [ "$rc" -eq 77 ]; then
+        grep -q "has no cblas_?gemm_batch" "$T/batch-$mode.err" ||
+            fail "dgemm --batch-mode $mode skipped unsaid: $(cat "$T/batch-$mode.err")"
+        continue
+    fi
+    test "$rc" -eq 0 || fail "dgemm --batch-mode $mode failed under BMB_COUNTS: $(cat "$T/batch-$mode.err")"
+    grep -q '^counts: dgemm 30 50 K 7 flops 105000 bytes - footprint 82400$' "$T/batch-$mode.err" ||
+        fail "dgemm --batch-mode $mode: $(grep '^counts' "$T/batch-$mode.err"), not the loop's counts"
+done
+echo "ok   a batch of five: five times one matrix's counts, in each mode the library has"
+
+# BMB_COUNTS empty or 0 (#425): not set, the point measured.
+for v in '' 0; do
+    BMB_COUNTS=$v level1/double/bmb_ddot -x 0 -w 0 -i 1 -v 8 >"$T/off.out" 2>"$T/off.err" ||
+        fail "BMB_COUNTS='$v': $(cat "$T/off.err")"
+    ! grep -q '^counts' "$T/off.err" || fail "BMB_COUNTS='$v' wrote counts"
+    grep -q '^1  *8 ' "$T/off.out" || fail "BMB_COUNTS='$v': no point measured: $(cat "$T/off.out")"
+done
+echo "ok   BMB_COUNTS empty or 0: measured as without it"
 
 # GEMV transposed (#221): the same FLOPs, x of M elements read and y of N
 # read and written.

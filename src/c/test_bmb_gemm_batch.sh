@@ -142,7 +142,17 @@ if level3/double/bmb_dgemm -x 0 -w 0 -i 1 -C -m 1518500249 -M 1 -K 1518500249 --
     fail "a batch too large for size_t was taken"
 fi
 grep -q 'more bytes than size_t can count' "$T/err" || fail "a batch too large for size_t: $(cat "$T/err")"
-echo "ok   a batch too large for size_t is refused"
+# Each of the three alone (#425): B, K x N at the ceiling, with A one
+# row; C, M x N, with K of 1.
+if level3/double/bmb_dgemm -x 0 -w 0 -i 1 -C -m 1 -M 1518500249 -K 1518500249 --batch-count 2 >"$T/out" 2>"$T/err"; then
+    fail "a batch of B too large for size_t was taken"
+fi
+grep -q 'more bytes than size_t can count' "$T/err" || fail "a batch of B too large for size_t: $(cat "$T/err")"
+if level3/double/bmb_dgemm -x 0 -w 0 -i 1 -C -m 1518500249 -M 1518500249 -K 1 --batch-count 2 >"$T/out" 2>"$T/err"; then
+    fail "a batch of C too large for size_t was taken"
+fi
+grep -q 'more bytes than size_t can count' "$T/err" || fail "a batch of C too large for size_t: $(cat "$T/err")"
+echo "ok   a batch too large for size_t is refused, whichever of A, B and C is"
 
 rm -rf "$T"
 echo "all checks passed"

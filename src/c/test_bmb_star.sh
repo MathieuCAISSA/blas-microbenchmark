@@ -27,6 +27,14 @@ if [ "$cores" -lt 2 ]; then
     echo "SKIP: this process may run on one core only"
     exit 77
 fi
+# On one core, said in the singular (#425): taskset, where there is one.
+if command -v taskset >/dev/null 2>&1; then
+    if taskset -c 0 $B --star -t 2 -x 0 -w 0 -i 1 -v 64 >/dev/null 2>"$T/one.err"; then
+        fail "--star -t 2 on one core was accepted"
+    fi
+    grep -q 'may run on 1 core: ' "$T/one.err" || fail "one core, not in the singular: `cat "$T/one.err"`"
+    echo "ok   one core: refused, in the singular"
+fi
 
 # Two instances: the header says how they ran, the rows are at 2, and
 # the JSON records the CPUs they were pinned to.
