@@ -43,7 +43,7 @@ jobs:
         if: steps.kokkos-cache.outputs.cache-hit != 'true'
         run: .github/scripts/install-kokkos-kernels.sh "$HOME/kokkos" native
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: c-cpp
           build-mode: manual
@@ -68,7 +68,7 @@ jobs:
           make -C src/c/common -j"$(nproc)" ../kokkos/bmb_kokkos_cblas.o ../kokkos/bmb_kokkos_missing.o \
             ../kokkos/test_kokkos_cblas.o
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:c-cpp
 
