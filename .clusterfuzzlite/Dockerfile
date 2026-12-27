@@ -2,7 +2,7 @@
 # libFuzzer: OSS-Fuzz's builder image, pinned by digest as the actions
 # are by commit (#13); Dependabot moves it. configure needs a BLAS to
 # find, OpenBLAS as on the CI runners.
-FROM gcr.io/oss-fuzz-base/base-builder:v1@sha256:3559aac7afdd97af6a2084276b32c537d47c39e0afafb55e9daeef58c8004020
+FROM gcr.io/oss-fuzz-base/base-builder:v1@sha256:537cfa3365da273fdf71647f1a3d88da11322020e234e3378a530f9f5ada1b36
 
 # The distribution's packages are whatever its archive holds that day:
 # the base image is the pin.
